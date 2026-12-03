@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> SIJK </title>
+    <script src="tema.js"></script>
+
+    <!-- Iconos -->
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="productos/productos.css">
+    <link rel="stylesheet" href="inventario/inventario.css">
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>👖JEANS KADONIA</h2>
+
+    <ul>
+        <li data-page="dashboard/dashboard.html">
+            <i class="fa-solid fa-chart-line"></i> Dashboard
+        </li>
+
+        <li data-page="productos/productos.html">
+            <i class="fa-solid fa-box"></i> Productos
+        </li>    
+
+        <li data-page="inventario/inventario.html">
+             <i class="fa-solid fa-warehouse"></i> Inventario
+        </li>
+
+        <li data-page="ventas/ventas.html">
+             <i class="fa-solid fa-cart-shopping"></i> Ventas
+        </li>
+
+        <li data-page="compras/compras.html">
+             <i class="fa-solid fa-truck"></i> Compras
+        </li>
+
+        <li data-page="reportes/reportes.html">
+            <i class="fa-solid fa-file"></i> Reportes
+        </li>
+        <li data-page="clientes/clientes.html">
+            <i class="fa-solid fa-users"></i> Clientes
+        </li>
+
+        <li data-page="proveedores/proveedores.html">
+            <i class="fa-solid fa-truck-field"></i> Proveedores
+        </li>
+
+        <li data-page="usuarios/usuarios.html">
+             <i class="fa-solid fa-user"></i> Usuarios
+        </li>
+
+        <li data-page="configuracion/configuracion.html">
+            <i class="fa-solid fa-gear"></i> Configuración
+        </li>
+    </ul>
+    
+</div>
+
+<!-- CONTENEDOR PRINCIPAL -->
+<div class="main">
+
+    <div id="alertaStockGlobal" class="alerta-stock" role="alert" aria-live="assertive" hidden></div>
+
+    <div class="topbar">
+        <h1 id="titulo-pagina"></h1>
+        <div class="session-controls">
+            <span id="usuarioSesion"></span>
+            <button type="button" onclick="cerrarSesion()">Salir</button>
+        </div>
+    </div>
+
+    <div id="contenido-principal">
+        <!-- Aquí cargará dashboard.html automáticamente -->
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="roles.js"></script>
+<script src="alertas-stock.js"></script>
+<script src="dashboard/dashboard.js"></script>
+<script src="productos/productos.js"></script>
+<script src="inventario/inventarios.js"></script>
+<script src="clientes/clientes.js"></script>
+<script src="proveedores/proveedores.js"></script>
+<script src="compras/compras.js"></script>
+<script src="ventas/ventas.js"></script>
+<script src="usuarios/usuarios.js"></script>
+<script src="reportes/reportes.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

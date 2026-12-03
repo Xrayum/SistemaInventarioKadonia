@@ -1,0 +1,34 @@
+<h2>Reportes</h2>
+
+<section class="filtros-reporte">
+  <label for="tipoReporte">Tipo de reporte</label>
+  <select id="tipoReporte">
+    <option value="resumen">Resumen general</option>
+    <option value="ventas">Ventas por vendedor</option>
+    <option value="compras">Compras por responsable</option>
+    <option value="inventario">Inventario y stock bajo</option>
+  </select>
+
+  <div id="periodoReporte">
+    <label for="desdeReporte">Desde</label>
+    <input id="desdeReporte" type="date">
+    <label for="hastaReporte">Hasta</label>
+    <input id="hastaReporte" type="date">
+  </div>
+  <p>El rango se aplica a ventas y compras; inventario muestra el estado actual.</p>
+
+  <button id="generarReporte" type="button" onclick="generar()">
+    Generar reporte
+  </button>
+  <button id="descargarReportePdf" type="button" onclick="descargarReportePDF()">
+    Descargar PDF
+  </button>
+</section>
+
+<section class="filtros-reporte">
+  <h3>Historial de auditoría</h3>
+  <button type="button" onclick="cargarAuditoria()">Actualizar historial</button>
+  <div id="historialAuditoria" aria-live="polite"></div>
+</section>
+
+<div id="reporte" aria-live="polite"></div>

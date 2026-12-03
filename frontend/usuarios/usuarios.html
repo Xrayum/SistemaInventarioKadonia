@@ -1,0 +1,19 @@
+<h2>Usuarios</h2>
+
+<input id="u_nombre" placeholder="Nombre completo" required>
+<input id="u_usuario" placeholder="Nombre de usuario" required>
+<input id="u_password" type="password" minlength="8" placeholder="Contraseña (mínimo 8 caracteres)" required>
+<select id="u_rol">
+  <option value="administrador">Administrador</option>
+  <option value="supervisor">Supervisor</option>
+  <option value="vendedor">Vendedor</option>
+</select>
+
+<button onclick="guardarUsuario()">Guardar</button>
+
+<table>
+  <thead>
+    <tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acción</th></tr>
+  </thead>
+  <tbody id="tablaUsuarios"><tr><td colspan="5">Cargando usuarios...</td></tr></tbody>
+</table>

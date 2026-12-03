@@ -1,0 +1,168 @@
+const express = require("express");
+const router = express.Router();
+const bcrypt = require("bcryptjs");
+const db = require("../db");
+const authenticate = require("../middleware/auth.middleware");
+const requireRole = require("../middleware/role.middleware");
+const registrarAuditoria = require("../utils/auditoria");
+
+router.use(authenticate, requireRole("administrador"));
+
+router.get("/", async (req, res) => {
+  try {
+    const [users] = await db.promise().query(
+      `SELECT u.id_usuario, u.nombre_completo, u.usuario,
+              r.nombre AS rol, u.estado, u.fecha_creacion
+       FROM usuarios u
+       INNER JOIN roles r ON r.id_rol = u.id_rol
+       ORDER BY u.nombre_completo`
+    );
+    return res.json(users);
+  } catch (error) {
+    console.error("Error consultando usuarios:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudieron consultar los usuarios."
+    });
+  }
+});
+
+router.post("/", async (req, res) => {
+  const { nombre_completo, usuario, password, rol } = req.body;
+
+  if (
+    typeof nombre_completo !== "string" ||
+    !nombre_completo.trim() ||
+    typeof usuario !== "string" ||
+    !usuario.trim() ||
+    typeof password !== "string" ||
+    password.length < 8 ||
+    !["administrador", "supervisor", "vendedor"].includes(rol)
+  ) {
+    return res.status(400).json({
+      mensaje: "Completa los datos y usa una contraseña de al menos 8 caracteres."
+    });
+  }
+
+  try {
+    const [roles] = await db.promise().execute(
+      "SELECT id_rol FROM roles WHERE nombre = ? LIMIT 1",
+      [rol]
+    );
+    if (!roles.length) {
+      return res.status(400).json({
+        mensaje: "El rol seleccionado no existe."
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const [result] = await db.promise().execute(
+      `INSERT INTO usuarios (nombre_completo, usuario, password, id_rol)
+       VALUES (?, ?, ?, ?)`,
+      [nombre_completo.trim(), usuario.trim(), passwordHash, roles[0].id_rol]
+    );
+
+    return res.status(201).json({
+      mensaje: "Usuario creado correctamente.",
+      id_usuario: result.insertId
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        mensaje: "Ese nombre de usuario ya está registrado."
+      });
+    }
+    console.error("Error creando usuario:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo crear el usuario."
+    });
+  }
+});
+
+router.patch("/:id/estado", async (req, res) => {
+  const userId = Number(req.params.id);
+  const estado = Number(req.body.estado);
+  const motivo = typeof req.body.motivo === "string" ? req.body.motivo.trim() : "";
+  if (
+    !Number.isInteger(userId) ||
+    userId <= 0 ||
+    ![0, 1].includes(estado) ||
+    motivo.length < 3 ||
+    motivo.length > 255
+  ) {
+    return res.status(400).json({
+      mensaje: "El usuario, estado o motivo no son válidos."
+    });
+  }
+  if (estado === 0 && userId === Number(req.user.id)) {
+    return res.status(409).json({
+      mensaje: "No puedes desactivar tu propia sesión."
+    });
+  }
+
+  let connection;
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [users] = await connection.execute(
+      `SELECT u.id_usuario, r.nombre AS rol
+       FROM usuarios u
+       INNER JOIN roles r ON r.id_rol = u.id_rol
+       WHERE u.id_usuario = ?
+       FOR UPDATE`,
+      [userId]
+    );
+    if (!users.length) {
+      await connection.rollback();
+      return res.status(404).json({ mensaje: "Usuario no encontrado." });
+    }
+
+    if (estado === 0 && users[0].rol === "administrador") {
+      const [admins] = await connection.query(
+        `SELECT u.id_usuario
+         FROM usuarios u
+         INNER JOIN roles r ON r.id_rol = u.id_rol
+         WHERE r.nombre = 'administrador' AND u.estado = 1
+         FOR UPDATE`
+      );
+      if (admins.filter(admin => admin.id_usuario !== userId).length === 0) {
+        await connection.rollback();
+        return res.status(409).json({
+          mensaje: "No se puede desactivar al último administrador activo."
+        });
+      }
+    }
+
+    await connection.execute(
+      "UPDATE usuarios SET estado = ? WHERE id_usuario = ?",
+      [estado, userId]
+    );
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: estado ? "usuario_reactivado" : "usuario_desactivado",
+      entidad: "usuario",
+      entidadId: userId,
+      motivo,
+      detalles: { rol: users[0].rol }
+    });
+    await connection.commit();
+    return res.json({
+      mensaje: estado ? "Usuario reactivado." : "Usuario desactivado."
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo cambio de usuario:", rollbackError.message);
+      }
+    }
+    console.error("Error cambiando estado del usuario:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo actualizar el estado del usuario."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+module.exports = router;

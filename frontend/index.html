@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Inventario</title>
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="login.css">
+</head>
+<body>
+
+   <div class="login-container">
+        <h1> 👖SISTEMA DE INVENTARIOS JEANS KODANIA </h1>
+
+        <form id="loginForm">
+
+            <div id="setupNameContainer" hidden>
+                <input type="text" id="nombre_completo" placeholder="Nombre del administrador" autocomplete="name">
+            </div>
+
+            <input type="text" id="usuario" placeholder="Usuario" required>
+
+            <input type="password" id="password" placeholder="Contraseña" required>
+
+            <button id="submitButton" type="submit">Ingresar</button>
+
+        </form>
+
+        <p id="mensaje"></p>
+
+    </div>
+
+    <script src="config.js"></script>
+    <script src="api.js"></script>
+    <script src="login.js"></script>
+
+</body>
+</html>

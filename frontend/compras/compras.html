@@ -1,0 +1,21 @@
+<h2>Compras</h2>
+
+<label for="c_proveedor">Proveedor:</label>
+<select id="c_proveedor" required>
+  <option value="">Cargando proveedores...</option>
+</select>
+<label for="c_producto">Producto:</label>
+<select id="c_producto" required>
+  <option value="">Cargando productos...</option>
+</select>
+<input id="c_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
+<button type="button" onclick="agregarCompra()">Registrar compra</button>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Total</th>
+    </tr>
+  </thead>
+  <tbody id="tablaCompras"><tr><td colspan="5">Cargando compras...</td></tr></tbody>
+</table>

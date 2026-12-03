@@ -1,0 +1,132 @@
+
+.inventario {
+  padding: 20px;
+  color: #222;
+}
+
+.resumen-inventario {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.tarjeta-inventario {
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px #0000000d;
+}
+
+.tarjeta-inventario h3 {
+  margin-top: 0;
+  font-size: 15px;
+}
+
+.tarjeta-inventario p {
+  margin-bottom: 0;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.tarjeta-inventario.alerta {
+  border-left: 5px solid #dc3545;
+}
+
+.tabla-contenedor {
+  width: 100%;
+  overflow-x: auto;
+  margin: 18px 0;
+}
+
+.inventario table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.inventario th,
+.inventario td {
+  padding: 12px;
+  border: 1px solid #ddd;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.inventario th {
+  background: #222;
+  color: #fff;
+}
+
+.inventario tr.stock-bajo {
+  background: #ffe1e1;
+  color: #9c1515;
+  font-weight: bold;
+}
+
+.alerta-stock {
+  margin: 20px 0;
+  padding: 20px;
+  border: 3px solid #991b1b;
+  border-left-width: 12px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #7f1d1d;
+  box-shadow: 0 4px 16px #7f1d1d33;
+  animation: alerta-stock-pulso 1.4s ease-in-out infinite alternate;
+}
+
+.alerta-stock h2 {
+  margin-bottom: 8px;
+  font-size: 1.35rem;
+}
+
+.alerta-stock p {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.alerta-stock ul {
+  margin: 8px 0 14px 22px;
+}
+
+.alerta-stock button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #7f1d1d;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes alerta-stock-pulso {
+  from { box-shadow: 0 4px 12px #7f1d1d33; }
+  to { box-shadow: 0 4px 22px #7f1d1d80; }
+}
+
+.inventario button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #222;
+  color: white;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .resumen-inventario {
+    grid-template-columns: 1fr;
+  }
+
+  .inventario {
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alerta-stock {
+    animation: none;
+  }
+}

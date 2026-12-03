@@ -1,0 +1,132 @@
+const express = require("express");
+const router = express.Router();
+const db = require("../db");
+const authenticate = require("../middleware/auth.middleware");
+const requireRole = require("../middleware/role.middleware");
+const registrarAuditoria = require("../utils/auditoria");
+
+router.use(authenticate);
+
+router.get("/", async (req, res) => {
+  try {
+    const includeInactive =
+      req.query.incluirInactivos === "1" &&
+      ["administrador", "supervisor"].includes(req.user.rol);
+    const activeFilter = includeInactive ? "" : "WHERE estado = 1";
+    const [clients] = await db.promise().query(
+      `SELECT id_cliente, nombre, documento, telefono, correo, direccion, estado
+       FROM clientes
+       ${activeFilter}
+       ORDER BY nombre`
+    );
+    return res.json(clients);
+  } catch (error) {
+    console.error("Error consultando clientes:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudieron consultar los clientes."
+    });
+  }
+});
+
+router.post("/", async (req, res) => {
+  const { nombre, documento, telefono, correo, direccion } = req.body;
+
+  if (typeof nombre !== "string" || !nombre.trim()) {
+    return res.status(400).json({
+      mensaje: "El nombre o empresa del cliente es obligatorio."
+    });
+  }
+
+  try {
+    const [result] = await db.promise().execute(
+      `INSERT INTO clientes (nombre, documento, telefono, correo, direccion)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        nombre.trim(),
+        documento?.trim() || null,
+        telefono?.trim() || null,
+        correo?.trim() || null,
+        direccion?.trim() || null
+      ]
+    );
+    return res.status(201).json({
+      mensaje: "Cliente guardado correctamente.",
+      id_cliente: result.insertId
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        mensaje: "El documento o correo ya está registrado."
+      });
+    }
+    console.error("Error guardando cliente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo guardar el cliente."
+    });
+  }
+});
+
+router.patch("/:id/estado", requireRole("administrador", "supervisor"), async (req, res) => {
+  const clientId = Number(req.params.id);
+  const estado = Number(req.body.estado);
+  const motivo = typeof req.body.motivo === "string" ? req.body.motivo.trim() : "";
+  if (
+    !Number.isInteger(clientId) ||
+    clientId <= 0 ||
+    ![0, 1].includes(estado) ||
+    motivo.length < 3 ||
+    motivo.length > 255
+  ) {
+    return res.status(400).json({
+      mensaje: "El cliente, estado o motivo no son válidos."
+    });
+  }
+
+  let connection;
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [clients] = await connection.execute(
+      "SELECT id_cliente, nombre FROM clientes WHERE id_cliente = ? FOR UPDATE",
+      [clientId]
+    );
+    if (!clients.length) {
+      const error = new Error("Cliente no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+    await connection.execute(
+      "UPDATE clientes SET estado = ? WHERE id_cliente = ?",
+      [estado, clientId]
+    );
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: estado ? "cliente_reactivado" : "cliente_desactivado",
+      entidad: "cliente",
+      entidadId: clientId,
+      motivo,
+      detalles: { nombre: clients[0].nombre }
+    });
+    await connection.commit();
+    return res.json({
+      mensaje: estado ? "Cliente reactivado." : "Cliente desactivado."
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo estado del cliente:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    console.error("Error cambiando estado del cliente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo actualizar el estado del cliente."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+module.exports = router;

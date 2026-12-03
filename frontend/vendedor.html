@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kadonia - Ventas</title>
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="productos/productos.css">
+    <link rel="stylesheet" href="inventario/inventario.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="sidebar">
+    <h2>JEANS KADONIA</h2>
+    <ul>
+        <li data-page="dashboard/dashboard.html">Dashboard</li>
+        <li data-page="productos/productos.html">Productos</li>
+        <li data-page="inventario/inventario.html">Inventario</li>
+        <li data-page="ventas/ventas.html">Ventas</li>
+        <li data-page="clientes/clientes.html">Clientes</li>
+        <li data-page="configuracion/configuracion.html">Configuración</li>
+    </ul>
+</div>
+<div class="main">
+    <div id="alertaStockGlobal" class="alerta-stock" role="alert" aria-live="assertive" hidden></div>
+    <div class="topbar">
+        <h1 id="titulo-pagina"></h1>
+        <div class="session-controls">
+            <span id="usuarioSesion"></span>
+            <button type="button" onclick="cerrarSesion()">Salir</button>
+        </div>
+    </div>
+    <div id="contenido-principal"></div>
+</div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="roles.js"></script>
+<script src="alertas-stock.js"></script>
+<script src="dashboard/dashboard.js"></script>
+<script src="productos/productos.js"></script>
+<script src="inventario/inventarios.js"></script>
+<script src="clientes/clientes.js"></script>
+<script src="ventas/ventas.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

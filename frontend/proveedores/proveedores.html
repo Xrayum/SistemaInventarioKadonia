@@ -1,0 +1,22 @@
+<h2>Proveedores</h2>
+
+<section class="formulario-proveedor">
+  <input id="pr_nombre" placeholder="Nombre del proveedor" required>
+  <input id="pr_documento" placeholder="Documento / NIT">
+  <input id="pr_telefono" placeholder="Teléfono">
+  <input id="pr_correo" type="email" placeholder="Correo electrónico">
+  <input id="pr_direccion" placeholder="Dirección">
+  <button type="button" onclick="guardarProveedor()">Guardar proveedor</button>
+</section>
+
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Correo</th>
+      <th>Dirección</th><th>Estado</th><th>Acción</th>
+    </tr>
+  </thead>
+  <tbody id="tablaProveedores">
+    <tr><td colspan="7">Cargando proveedores...</td></tr>
+  </tbody>
+</table>

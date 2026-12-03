@@ -1,0 +1,27 @@
+<h2>Ventas</h2>
+
+<label for="v_producto">Producto:</label>
+<select id="v_producto" required>
+  <option value="">Cargando productos...</option>
+</select>
+<input id="v_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
+<label for="v_cliente">Cliente:</label>
+<select id="v_cliente">
+  <option value="">Venta sin cliente</option>
+</select>
+<label for="v_modo_pago">Forma de pago:</label>
+<select id="v_modo_pago">
+  <option value="Efectivo">Efectivo</option>
+  <option value="Tarjeta">Tarjeta</option>
+  <option value="Transferencia">Transferencia</option>
+</select>
+<button type="button" onclick="agregarVenta()">Registrar venta</button>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th><th>Fecha</th><th>Cliente</th><th>Productos</th><th>Total</th>
+    </tr>
+  </thead>
+  <tbody id="tablaVentas"><tr><td colspan="5">Cargando ventas...</td></tr></tbody>
+</table>

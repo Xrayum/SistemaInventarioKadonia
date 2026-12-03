@@ -1,0 +1,249 @@
+const express = require("express");
+const router = express.Router();
+const db = require("../db");
+const authenticate = require("../middleware/auth.middleware");
+const requireRole = require("../middleware/role.middleware");
+const registrarAuditoria = require("../utils/auditoria");
+
+router.use(authenticate);
+
+router.get("/", async (req, res) => {
+  try {
+    const includeInactive =
+      req.query.incluirInactivos === "1" &&
+      ["administrador", "supervisor"].includes(req.user.rol);
+    const activeFilter = includeInactive ? "" : "WHERE p.estado = 1";
+    const [products] = await db.promise().query(
+      `SELECT p.id_producto, p.codigo, p.referencia, p.nombre,
+              p.id_categoria, p.talla, p.color,
+              ${req.user.rol === "vendedor" ? "" : "p.precio_compra,"}
+              p.precio_venta, p.stock_minimo, p.estado,
+              c.nombre AS categoria, COALESCE(i.cantidad, 0) AS cantidad
+       FROM productos p
+       INNER JOIN categorias c ON c.id_categoria = p.id_categoria
+       LEFT JOIN inventario i ON i.id_producto = p.id_producto
+       ${activeFilter}
+       ORDER BY p.id_producto DESC`
+    );
+    return res.json(products);
+  } catch (error) {
+    console.error("Error consultando productos:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudieron consultar los productos."
+    });
+  }
+});
+
+router.post("/", requireRole("administrador", "supervisor"), async (req, res) => {
+  const {
+    codigo,
+    referencia,
+    nombre,
+    id_categoria,
+    talla,
+    color,
+    precio_compra,
+    precio_venta,
+    cantidad,
+    stock_minimo
+  } = req.body;
+
+  if (
+    typeof codigo !== "string" ||
+    !codigo.trim() ||
+    typeof referencia !== "string" ||
+    !referencia.trim() ||
+    typeof nombre !== "string" ||
+    !nombre.trim() ||
+    id_categoria === undefined ||
+    id_categoria === null ||
+    typeof talla !== "string" ||
+    !talla.trim() ||
+    typeof color !== "string" ||
+    !color.trim() ||
+    precio_compra === undefined ||
+    precio_venta === undefined ||
+    cantidad === undefined
+  ) {
+    return res.status(400).json({
+      mensaje: "Completa todos los campos obligatorios."
+    });
+  }
+
+  const categoria = Number(id_categoria);
+  const compra = Number(precio_compra);
+  const venta = Number(precio_venta);
+  const unidades = Number(cantidad);
+  const minimo = stock_minimo === undefined || stock_minimo === ""
+    ? 5
+    : Number(stock_minimo);
+
+  if (
+    !Number.isInteger(categoria) ||
+    categoria <= 0 ||
+    !Number.isFinite(compra) ||
+    compra < 0 ||
+    !Number.isFinite(venta) ||
+    venta < 0 ||
+    !Number.isInteger(unidades) ||
+    unidades < 0 ||
+    !Number.isInteger(minimo) ||
+    minimo < 0
+  ) {
+    return res.status(400).json({
+      mensaje: "Revisa la categoría, los precios y las cantidades."
+    });
+  }
+
+  let connection;
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+
+    const [result] = await connection.execute(
+      `INSERT INTO productos (
+         codigo, referencia, nombre, id_categoria, talla, color,
+         precio_compra, precio_venta, stock_minimo
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        codigo.trim(),
+        referencia.trim(),
+        nombre.trim(),
+        categoria,
+        String(talla).trim(),
+        color.trim(),
+        compra,
+        venta,
+        minimo
+      ]
+    );
+
+    await connection.execute(
+      "INSERT INTO inventario (id_producto, cantidad) VALUES (?, ?)",
+      [result.insertId, unidades]
+    );
+
+    if (unidades > 0) {
+      await connection.execute(
+        `INSERT INTO movimientos_inventario
+          (id_producto, id_usuario, tipo, cantidad, motivo)
+         VALUES (?, ?, 'entrada', ?, 'Inventario inicial')`,
+        [result.insertId, req.user.id, unidades]
+      );
+      await registrarAuditoria(connection, {
+        idUsuario: req.user.id,
+        accion: "inventario_entrada",
+        entidad: "inventario",
+        entidadId: result.insertId,
+        motivo: "Inventario inicial",
+        detalles: { cantidad: unidades }
+      });
+    }
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "producto_creado",
+      entidad: "producto",
+      entidadId: result.insertId,
+      motivo: "Producto creado",
+      detalles: { codigo: codigo.trim(), nombre: nombre.trim(), inventarioInicial: unidades }
+    });
+    await connection.commit();
+    return res.status(201).json({
+      mensaje: "Producto guardado correctamente.",
+      id_producto: result.insertId
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo alta de producto:", rollbackError.message);
+      }
+    }
+
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        mensaje: "El código o la referencia del producto ya existen."
+      });
+    }
+    if (error.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(400).json({
+        mensaje: "La categoría seleccionada no existe."
+      });
+    }
+
+    console.error("Error guardando producto:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo guardar el producto."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.patch("/:id/estado", requireRole("administrador", "supervisor"), async (req, res) => {
+  const productId = Number(req.params.id);
+  const estado = Number(req.body.estado);
+  const motivo = typeof req.body.motivo === "string" ? req.body.motivo.trim() : "";
+
+  if (
+    !Number.isInteger(productId) ||
+    productId <= 0 ||
+    ![0, 1].includes(estado) ||
+    motivo.length < 3 ||
+    motivo.length > 255
+  ) {
+    return res.status(400).json({
+      mensaje: "El producto, estado o motivo no son válidos."
+    });
+  }
+
+  let connection;
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [products] = await connection.execute(
+      "SELECT id_producto, nombre FROM productos WHERE id_producto = ? FOR UPDATE",
+      [productId]
+    );
+    if (!products.length) {
+      const error = new Error("Producto no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+    await connection.execute(
+      "UPDATE productos SET estado = ? WHERE id_producto = ?",
+      [estado, productId]
+    );
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: estado ? "producto_reactivado" : "producto_desactivado",
+      entidad: "producto",
+      entidadId: productId,
+      motivo,
+      detalles: { nombre: products[0].nombre }
+    });
+    await connection.commit();
+    return res.json({
+      mensaje: estado ? "Producto reactivado." : "Producto desactivado."
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo estado del producto:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    console.error("Error cambiando estado del producto:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo actualizar el estado del producto."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+module.exports = router;
