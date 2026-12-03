@@ -110,5 +110,4 @@
 
 ### Repositorio remoto
 
-- Enlace al repositorio: pendiente de crear. Cuando publiques el proyecto en GitHub u otro servicio, reemplaza este texto por la URL del repositorio.
-
+- Enlace al repositorio: https://github.com/Xrayum/SistemaInventarioKadonia.git
