@@ -1,6 +1,7 @@
 const menuItems = document.querySelectorAll(".sidebar [data-page]");
 const contenido = document.getElementById("contenido-principal");
 const titulo = document.getElementById("titulo-pagina");
+const dashboardLogo = document.getElementById("dashboardLogo");
 
 const pageInitializers = {
   "dashboard/dashboard.html": () => iniciarDashboard(),
@@ -29,6 +30,7 @@ async function cargarPagina(page, nombrePagina) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     contenido.innerHTML = doc.body.innerHTML;
     titulo.textContent = nombrePagina;
+    dashboardLogo.hidden = page !== "dashboard/dashboard.html";
 
     const initialize = pageInitializers[page];
     if (initialize) await initialize();

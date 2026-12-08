@@ -12,7 +12,6 @@
 </head>
 <body>
 <div class="sidebar">
-    <h2>JEANS KADONIA</h2>
     <ul>
         <li data-page="dashboard/dashboard.html">Dashboard</li>
         <li data-page="productos/productos.html">Productos</li>
@@ -26,7 +25,10 @@
 <div class="main">
     <div id="alertaStockGlobal" class="alerta-stock" role="alert" aria-live="assertive" hidden></div>
     <div class="topbar">
-        <h1 id="titulo-pagina"></h1>
+        <div class="page-heading">
+            <img id="dashboardLogo" class="dashboard-topbar-logo" src="assets/logo-sijk-inventarios.png" alt="" hidden>
+            <h1 id="titulo-pagina"></h1>
+        </div>
         <div class="session-controls">
             <span id="usuarioSesion"></span>
             <button type="button" onclick="cerrarSesion()">Salir</button>
