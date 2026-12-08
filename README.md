@@ -62,7 +62,7 @@ En una instalación nueva, ejecuta [`database/schema.sql`](database/schema.sql) 
    node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
    ```
 
-   Copia el resultado en `JWT_SECRET`. No subas `backend/.env` a Git porque contiene datos privados. El archivo `.env.example` sí se puede compartir: solo tiene valores de ejemplo.
+   Copia el resultado en `JWT_SECRET`. Ojo muchachos no suban `backend/.env` a Git porque contiene datos privados. Si quieren contribuir eviten de incluir eso cuando hayan hecho mejoras para el backend. 
 
 ### Iniciar el sistema
 
