@@ -1,4 +1,7 @@
 let productos = [];
+let categorias = [];
+let productoEnEdicion = null;
+let categoriaEnEdicion = null;
 
 function puedeAdministrarCatalogo() {
   return ["administrador", "supervisor"].includes(window.usuarioActual?.rol);
@@ -8,17 +11,28 @@ async function iniciarProductos() {
   const tabla = document.getElementById("tablaProductos");
   if (!tabla) return;
 
+  productoEnEdicion = null;
+  categoriaEnEdicion = null;
   const formulario = document.querySelector(".form");
+  const panelCategorias = document.getElementById("administrarCategorias");
   if (formulario) formulario.hidden = !puedeAdministrarCatalogo();
+  if (panelCategorias) panelCategorias.hidden = !puedeAdministrarCatalogo();
   tabla.innerHTML = '<tr><td colspan="8">Cargando productos...</td></tr>';
 
   try {
     const query = puedeAdministrarCatalogo() ? "?incluirInactivos=1" : "";
-    const [datos, categorias] = await Promise.all([
+    const categoryQuery = puedeAdministrarCatalogo()
+      ? "?incluirInactivos=1"
+      : "";
+    const [datos, categoriasCargadas] = await Promise.all([
       apiFetch(`/productos${query}`),
-      apiFetch("/categorias")
+      apiFetch(`/categorias${categoryQuery}`)
     ]);
+    if (!Array.isArray(datos) || !Array.isArray(categoriasCargadas)) {
+      throw new Error("La API devolvió datos de catálogo inválidos.");
+    }
     productos = datos;
+    categorias = categoriasCargadas;
     renderCategorias(categorias);
     renderProductos();
   } catch (error) {
@@ -27,13 +41,51 @@ async function iniciarProductos() {
   }
 }
 
-function renderCategorias(categorias) {
+function renderCategorias(listaCategorias) {
   const selector = document.getElementById("p_categoria");
-  if (!selector) return;
+  if (selector) {
+    selector.replaceChildren(new Option("Selecciona una categoría", ""));
+    listaCategorias
+      .filter(categoria => Number(categoria.estado) === 1)
+      .forEach(categoria => {
+        selector.add(new Option(categoria.nombre, categoria.id_categoria));
+      });
+  }
+  renderTablaCategorias();
+}
 
-  selector.replaceChildren(new Option("Selecciona una categoría", ""));
-  categorias.forEach(categoria => {
-    selector.add(new Option(categoria.nombre, categoria.id_categoria));
+function renderTablaCategorias() {
+  const table = document.getElementById("tablaCategorias");
+  if (!table) return;
+  table.replaceChildren();
+
+  if (categorias.length === 0) {
+    table.innerHTML = '<tr><td colspan="4">No hay categorías registradas.</td></tr>';
+    return;
+  }
+
+  categorias.forEach(category => {
+    const row = table.insertRow();
+    [
+      category.nombre,
+      category.descripcion || "",
+      Number(category.estado) ? "Activa" : "Inactiva"
+    ].forEach(value => {
+      row.insertCell().textContent = value;
+    });
+
+    const actions = row.insertCell();
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Editar";
+    editButton.addEventListener("click", () => editarCategoria(category));
+    actions.appendChild(editButton);
+
+    const stateButton = document.createElement("button");
+    stateButton.type = "button";
+    stateButton.textContent = Number(category.estado) ? "Desactivar" : "Reactivar";
+    stateButton.addEventListener("click", () => cambiarEstadoCategoria(category));
+    actions.appendChild(stateButton);
   });
 }
 
@@ -53,29 +105,109 @@ function renderProductos(lista = productos) {
       producto.id_producto,
       producto.codigo,
       producto.nombre,
-      producto.precio_venta,
+      Number(producto.precio_venta).toLocaleString("es-CO", {
+        style: "currency",
+        currency: "COP"
+      }),
       producto.cantidad,
       producto.talla,
-      producto.estado ? "Activo" : "Inactivo"
+      Number(producto.estado) ? "Activo" : "Inactivo"
     ].forEach(valor => {
       fila.insertCell().textContent = valor ?? "";
     });
 
     const accion = fila.insertCell();
     if (puedeAdministrarCatalogo()) {
-      const boton = document.createElement("button");
-      boton.type = "button";
-      boton.textContent = producto.estado ? "Desactivar" : "Reactivar";
-      boton.addEventListener("click", () => cambiarEstadoProducto(producto));
-      accion.appendChild(boton);
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.textContent = "Editar";
+      editButton.addEventListener("click", () => editarProducto(producto));
+      accion.appendChild(editButton);
+
+      const stateButton = document.createElement("button");
+      stateButton.type = "button";
+      stateButton.textContent = Number(producto.estado) ? "Desactivar" : "Reactivar";
+      stateButton.addEventListener("click", () => cambiarEstadoProducto(producto));
+      accion.appendChild(stateButton);
     } else {
       accion.textContent = "—";
     }
   });
 }
 
+function editarProducto(producto) {
+  productoEnEdicion = producto;
+  document.getElementById("p_codigo").value = producto.codigo;
+  document.getElementById("p_referencia").value = producto.referencia;
+  document.getElementById("p_nombre").value = producto.nombre;
+  document.getElementById("p_talla").value = producto.talla;
+  document.getElementById("p_color").value = producto.color;
+  document.getElementById("p_compra").value = producto.precio_compra;
+  document.getElementById("p_precio").value = producto.precio_venta;
+  document.getElementById("p_stock_minimo").value = producto.stock_minimo;
+
+  const selectorCategoria = document.getElementById("p_categoria");
+  selectorCategoria
+    .querySelectorAll("[data-inactive-category]")
+    .forEach(option => option.remove());
+  const categoria = categorias.find(item =>
+    Number(item.id_categoria) === Number(producto.id_categoria)
+  );
+  if (categoria && Number(categoria.estado) !== 1) {
+    const option = new Option(
+      `${categoria.nombre} (inactiva)`,
+      categoria.id_categoria
+    );
+    option.dataset.inactiveCategory = "true";
+    selectorCategoria.add(option);
+  }
+  selectorCategoria.value = producto.id_categoria;
+
+  const cantidad = document.getElementById("p_cantidad");
+  cantidad.value = "";
+  cantidad.disabled = true;
+  cantidad.required = false;
+  cantidad.placeholder = "El stock se ajusta en Inventario";
+
+  const motivo = document.getElementById("p_motivo");
+  document.getElementById("p_motivoField").hidden = false;
+  motivo.required = true;
+  document.querySelector('.form button[onclick="guardarProducto()"]').textContent =
+    "Actualizar producto";
+  document.getElementById("cancelarEdicionProducto").hidden = false;
+}
+
+function cancelarEdicionProducto() {
+  productoEnEdicion = null;
+  const form = document.querySelector(".form");
+  if (form) form.reset();
+  const cantidad = document.getElementById("p_cantidad");
+  if (cantidad) {
+    cantidad.disabled = false;
+    cantidad.required = true;
+    cantidad.placeholder = "Cantidad";
+  }
+  const motivo = document.getElementById("p_motivo");
+  if (motivo) {
+    document.getElementById("p_motivoField").hidden = true;
+    motivo.required = false;
+  }
+  const saveButton = document.querySelector(
+    '.form button[onclick="guardarProducto()"]'
+  );
+  if (saveButton) saveButton.textContent = "Guardar";
+  const selectorCategoria = document.getElementById("p_categoria");
+  if (selectorCategoria) {
+    selectorCategoria
+      .querySelectorAll("[data-inactive-category]")
+      .forEach(option => option.remove());
+  }
+  const cancelButton = document.getElementById("cancelarEdicionProducto");
+  if (cancelButton) cancelButton.hidden = true;
+}
+
 async function cambiarEstadoProducto(producto) {
-  const nuevoEstado = producto.estado ? 0 : 1;
+  const nuevoEstado = Number(producto.estado) ? 0 : 1;
   const accion = nuevoEstado ? "reactivar" : "desactivar";
   const motivo = prompt(`Motivo para ${accion} el producto «${producto.nombre}»:`);
   if (motivo === null) return;
@@ -128,39 +260,53 @@ async function guardarProducto() {
     precio_compra: obtener("p_compra"),
     precio_venta: obtener("p_precio"),
     cantidad: obtener("p_cantidad"),
-    stock_minimo: obtener("p_stock_minimo") || "5"
+    stock_minimo: obtener("p_stock_minimo") || "5",
+    motivo: obtener("p_motivo")
   };
-
-  if (
+  const camposInvalidos =
     !datos.codigo || !datos.referencia || !datos.nombre || !datos.id_categoria ||
     !datos.talla || !datos.color || datos.precio_compra === "" ||
-    datos.precio_venta === "" || datos.cantidad === ""
-  ) {
-    alert("Completa todos los campos obligatorios.");
+    datos.precio_venta === "" ||
+    (!productoEnEdicion && datos.cantidad === "") ||
+    (productoEnEdicion && datos.motivo.length < 3);
+
+  if (camposInvalidos) {
+    alert("Completa los campos obligatorios y el motivo de actualización.");
     return;
   }
 
   const button = document.querySelector(
     '.form button[onclick="guardarProducto()"]'
   );
+  if (button) {
+    button.disabled = true;
+    button.textContent = productoEnEdicion ? "Actualizando..." : "Guardando...";
+  }
   try {
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Guardando...";
-    }
-    const result = await apiFetch("/productos", {
-      method: "POST",
-      body: JSON.stringify(datos)
-    });
+    const result = await apiFetch(
+      productoEnEdicion
+        ? `/productos/${productoEnEdicion.id_producto}`
+        : "/productos",
+      {
+        method: productoEnEdicion ? "PUT" : "POST",
+        body: JSON.stringify(productoEnEdicion
+          ? {
+            codigo: datos.codigo,
+            referencia: datos.referencia,
+            nombre: datos.nombre,
+            id_categoria: datos.id_categoria,
+            talla: datos.talla,
+            color: datos.color,
+            precio_compra: datos.precio_compra,
+            precio_venta: datos.precio_venta,
+            stock_minimo: datos.stock_minimo,
+            motivo: datos.motivo
+          }
+          : datos)
+      }
+    );
     alert(result.mensaje);
-    [
-      "p_codigo", "p_referencia", "p_nombre", "p_categoria",
-      "p_talla", "p_color", "p_compra", "p_precio", "p_cantidad"
-    ].forEach(id => {
-      const field = document.getElementById(id);
-      if (field) field.value = "";
-    });
-    document.getElementById("p_stock_minimo").value = "5";
+    cancelarEdicionProducto();
     document.getElementById("buscarProducto").value = "";
     await iniciarProductos();
   } catch (error) {
@@ -168,7 +314,95 @@ async function guardarProducto() {
   } finally {
     if (button) {
       button.disabled = false;
-      button.textContent = "Guardar";
+      button.textContent = productoEnEdicion ? "Actualizar producto" : "Guardar";
     }
+  }
+}
+
+function editarCategoria(category) {
+  categoriaEnEdicion = category;
+  document.getElementById("nombreCategoria").value = category.nombre;
+  document.getElementById("descripcionCategoria").value =
+    category.descripcion || "";
+  document.getElementById("motivoCategoriaField").hidden = false;
+  document.getElementById("guardarCategoria").textContent =
+    "Actualizar categoría";
+  document.getElementById("cancelarEdicionCategoria").hidden = false;
+}
+
+function cancelarEdicionCategoria() {
+  categoriaEnEdicion = null;
+  const form = document.querySelector(".category-form");
+  if (form) form.reset();
+  const reason = document.getElementById("motivoCategoria");
+  if (reason) document.getElementById("motivoCategoriaField").hidden = true;
+  const saveButton = document.getElementById("guardarCategoria");
+  if (saveButton) saveButton.textContent = "Crear categoría";
+  const cancelButton = document.getElementById("cancelarEdicionCategoria");
+  if (cancelButton) cancelButton.hidden = true;
+}
+
+async function guardarCategoria() {
+  const nombre = document.getElementById("nombreCategoria").value.trim();
+  const descripcion =
+    document.getElementById("descripcionCategoria").value.trim();
+  const motivo = document.getElementById("motivoCategoria").value.trim();
+  if (
+    !nombre ||
+    nombre.length > 100 ||
+    descripcion.length > 255 ||
+    (categoriaEnEdicion && motivo.length < 3)
+  ) {
+    alert("Completa un nombre válido y el motivo para actualizar la categoría.");
+    return;
+  }
+
+  const button = document.getElementById("guardarCategoria");
+  button.disabled = true;
+  try {
+    const result = await apiFetch(
+      categoriaEnEdicion
+        ? `/categorias/${categoriaEnEdicion.id_categoria}`
+        : "/categorias",
+      {
+        method: categoriaEnEdicion ? "PUT" : "POST",
+        body: JSON.stringify(categoriaEnEdicion
+          ? { nombre, descripcion, motivo }
+          : { nombre, descripcion })
+      }
+    );
+    alert(result.mensaje);
+    cancelarEdicionCategoria();
+    await iniciarProductos();
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function cambiarEstadoCategoria(category) {
+  const nuevoEstado = Number(category.estado) ? 0 : 1;
+  const accion = nuevoEstado ? "reactivar" : "desactivar";
+  const motivo = prompt(`Motivo para ${accion} la categoría «${category.nombre}»:`);
+  if (motivo === null) return;
+  if (motivo.trim().length < 3) {
+    alert("Escribe un motivo de al menos 3 caracteres.");
+    return;
+  }
+  if (!confirm(`¿Quieres ${accion} la categoría «${category.nombre}»?`)) return;
+
+  try {
+    const result = await apiFetch(
+      `/categorias/${category.id_categoria}/estado`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
+      }
+    );
+    alert(result.mensaje);
+    await iniciarProductos();
+  } catch (error) {
+    alert(error.message);
   }
 }

@@ -43,6 +43,7 @@ router.post("/", async (req, res) => {
     });
   }
 
+  let connection;
   try {
     const [roles] = await db.promise().execute(
       "SELECT id_rol FROM roles WHERE nombre = ? LIMIT 1",
@@ -55,17 +56,39 @@ router.post("/", async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const [result] = await db.promise().execute(
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
       `INSERT INTO usuarios (nombre_completo, usuario, password, id_rol)
        VALUES (?, ?, ?, ?)`,
       [nombre_completo.trim(), usuario.trim(), passwordHash, roles[0].id_rol]
     );
 
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "usuario_creado",
+      entidad: "usuario",
+      entidadId: result.insertId,
+      motivo: "Usuario creado",
+      detalles: {
+        nombre: nombre_completo.trim(),
+        usuario: usuario.trim(),
+        rol
+      }
+    });
+    await connection.commit();
     return res.status(201).json({
       mensaje: "Usuario creado correctamente.",
       id_usuario: result.insertId
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo alta de usuario:", rollbackError.message);
+      }
+    }
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         mensaje: "Ese nombre de usuario ya está registrado."
@@ -75,6 +98,8 @@ router.post("/", async (req, res) => {
     return res.status(500).json({
       mensaje: "No se pudo crear el usuario."
     });
+  } finally {
+    if (connection) connection.release();
   }
 });
 

@@ -1,113 +1,110 @@
-# Jeans Kadonia — Notas de parche
+# Jeans Kadonia
 
-## 2026-11-26
+**Proyecto académico desarrollado por estudiantes del SENA, 2026.**
 
-### Reportes
-- Se agregaron cuatro tipos de reportes: resumen general, ventas por vendedor, compras por responsable e inventario con productos que tienen pocas existencias.
+## Presentación
 
-- Los reportes de ventas y compras permiten escoger un rango de fechas.
+Jeans Kadonia es un sistema para organizar una tienda de ropa. Permite llevar los productos, las existencias, las compras, las ventas y la información de clientes y proveedores.
 
-- En las ventas se muestra quién las registró y en las compras quién fue el responsable.
+## Objetivo
 
-- Antes de descargar el reporte en PDF, se puede ver quién lo generó y en qué fecha.
+Reunir en un solo lugar la información básica de una tienda y ayudar a revisar qué productos hay, qué se compra y qué se vende.
 
-- El reporte de inventario muestra cómo se encuentra actualmente el stock de los productos, por eso no permite elegir fechas.
+## Funciones principales
 
-### Apariencia
+- Registrar y actualizar productos, categorías, clientes y proveedores.
+- Registrar compras y ventas con uno o varios productos.
+- Consultar las existencias y recibir avisos cuando hay productos con poco stock.
+- Revisar el historial de operaciones y los cambios realizados por los usuarios.
+- Manejar usuarios con permisos de administrador, supervisor o vendedor.
+- Anular compras o ventas dejando el motivo. Al anular una venta, las unidades regresan al inventario.
+- Consultar y descargar reportes en PDF.
+- Descargar comprobantes internos de venta y usar el modo oscuro.
 
-- Se agregó la opción de modo oscuro desde la parte de Configuración.
 
-- La opción de modo oscuro queda guardada para cada usuario y se mantiene incluso si inicia sesión desde otro dispositivo.
+## Herramientas utilizadas
 
-- Se cambiaron algunos colores de los filtros, tablas y reportes para que todo se pueda ver correctamente cuando se usa el modo oscuro.
+- **Node.js y Express:** permiten poner en marcha el servidor del sistema.
+- **MySQL:** guarda la información.
+- **HTML, CSS y JavaScript:** se usan para crear las páginas que aparecen en pantalla.
+- **PDFKit:** permite generar reportes y comprobantes en PDF.
 
-### Funciones existentes
+## Cómo probar el proyecto
 
-- El sistema cuenta con diferentes tipos de usuarios: administrador, supervisor y vendedor, cada uno con sus respectivos permisos.
+Se necesita Node.js 18 o más reciente y MySQL Server 8.0.
 
-- Se puede cerrar sesión y también desactivar o volver a activar registros sin eliminarlos definitivamente, para no perder la información guardada.
+### Preparar la base de datos
 
-- El sistema muestra alertas cuando hay productos con pocas existencias. Estas alertas tienen sonido y permiten silenciarlas por un tiempo.
+En una instalación nueva, ejecuta [`database/schema.sql`](database/schema.sql) en MySQL Workbench. Esto crea la base `jeans_kadonia` y las tablas necesarias.
 
-- Los reportes se pueden descargar en formato PDF.
+> Si la base ya tiene información, no ejecutes el esquema encima sin revisar primero los cambios y guardar una copia.
 
-### Mejoras incorporadas
+### Configurar la conexión
 
-- Se realizaron mejoras en las opciones de configuración, en el registro de las actividades de los usuarios y en las preferencias del sistema. También se agregaron cuatro tipos de reportes que se pueden consultar y descargar en PDF.
+1. Crea en MySQL una cuenta para el programa. Cambia la contraseña de ejemplo por una propia:
 
-- La opción de modo oscuro se guarda en la base de datos para cada usuario y se mantiene cuando vuelve a iniciar sesión. Si es la primera vez que entra, se conserva la configuración que ya tenía guardada en su dispositivo.
+   ```sql
+   CREATE USER 'jeans_kadonia_app'@'127.0.0.1'
+     IDENTIFIED BY 'replace-with-a-private-password';
+   GRANT SELECT, INSERT, UPDATE, DELETE
+     ON jeans_kadonia.* TO 'jeans_kadonia_app'@'127.0.0.1';
+   ```
 
-- Se agregó un registro de las actividades que se realizan en el sistema, como ventas, compras, movimientos de inventario y cambios en los registros. Allí queda guardado qué usuario hizo el cambio, la fecha, el motivo y los detalles. Cuando se desactiva o activa nuevamente un registro, el sistema pide explicar el motivo.
-
-- Se agregaron pruebas para revisar que el registro de actividades funcione correctamente y que cada tipo de usuario tenga los permisos que le corresponden. Para ejecutarlas se utiliza el comando npm test.
-
-- Se eliminaron algunos archivos que estaban vacíos o que ya no se utilizaban, para mantener el proyecto más organizado.
-
-- Se organizó la dirección de conexión del frontend en un solo archivo llamado frontend/config.js. Si se utiliza el sistema en otro lugar o servidor, se puede cambiar la dirección desde ese archivo.
-
-### Base de datos
-
-- El archivo database/schema.sql contiene toda la información necesaria para crear la estructura de la base de datos desde cero.
-
-- La base de datos que se está utilizando actualmente ya cuenta con las tablas necesarias para guardar las preferencias de los usuarios y el registro de actividades, por lo que no es necesario agregar otros archivos.
-
-### Pruebas
-
-- Para realizar las pruebas del sistema, abre una terminal en la carpeta `backend` y ejecuta `npm test`. Esto permite revisar que algunas de las funciones principales estén trabajando correctamente.
-
-### Ejecución local
-
-#### Requisitos
-
-- Node.js y npm instalados.
-- MySQL Server instalado y en ejecución, con un usuario y contraseña válidos.
-- Un navegador web y Visual Studio Code con la extensión Live Server para abrir el frontend.
-- El puerto 3000 disponible para el servidor del backend.
-
-#### Configuración
-
-1. Abre una terminal en la carpeta `backend`.
-2. Copia `.env.example` con el nombre `.env`. En PowerShell puedes ejecutar:
+2. Desde la carpeta `backend`, copia el archivo de ejemplo:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-3. Abre `backend/.env` y configura sus valores:
-   - `DB_HOST`: dirección del servidor MySQL; normalmente `localhost` si está en el mismo equipo.
-   - `DB_USER` y `DB_PASSWORD`: usuario y contraseña de MySQL.
-   - `DB_NAME`: nombre de la base de datos; para este proyecto se utiliza `jeans_kadonia`.
-   - `PORT`: puerto del backend; el valor predeterminado es `3000`.
-   - `JWT_SECRET`: reemplaza el valor de ejemplo por una clave aleatoria, larga y privada. El proyecto no la genera automáticamente. Para crearla desde una terminal de Windows (PowerShell o CMD), ejecuta:
+3. Abre `backend/.env` y coloca el usuario y la contraseña de MySQL. Para crear una clave para `JWT_SECRET`, ejecuta:
 
-     ```text
-     node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-     ```
-
-     Copia el resultado en `backend/.env`. No publiquen ni compartan esta clave.
-
-
-#### Instalación y ejecución
-
-1. En la terminal, dentro de `backend`, instala las dependencias:
-
-   ```bash
-   npm install
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
    ```
 
-2. Si todavía no has creado las tablas, abre `database/schema.sql` en MySQL Workbench y ejecútalo.
-3. Inicia el backend desde la carpeta `backend`:
+   Copia el resultado en `JWT_SECRET`. No subas `backend/.env` a Git porque contiene datos privados. El archivo `.env.example` sí se puede compartir: solo tiene valores de ejemplo.
 
-   ```bash
-   npm start
-   ```
+### Iniciar el sistema
 
-   El servidor estará disponible en `http://localhost:3000`.
+Abre una terminal en la carpeta `backend` y ejecuta:
 
-4. Abre la carpeta `frontend` en Visual Studio Code, inicia Live Server desde `index.html` y usa la dirección que muestra la extensión.
+```powershell
+npm install
+npm start
+```
 
-- Si la base de datos no tiene usuarios registrados, el sistema permite crear el primer usuario con permisos de administrador.
+Cuando el servidor esté funcionando, abre `http://localhost:3000` en el navegador. Si la base todavía no tiene usuarios, el sistema permite registrar el primer usuario administrador.
 
-### Repositorio remoto
+Para comprobar la conexión con MySQL, visita `http://localhost:3000/api/salud`.
 
-- Enlace al repositorio: https://github.com/Xrayum/SistemaInventarioKadonia.git
+## Pruebas automáticas
+
+Desde la carpeta `backend`, ejecuta:
+
+```powershell
+npm test
+```
+
+Las pruebas revisan varias partes del sistema, como inventario, permisos, registro de cambios y generación de PDF.
+
+## Alcance del proyecto
+
+Este es un proyecto académico que todavía puede recibir mejoras. Los comprobantes PDF son internos; no son facturas electrónicas. Además, anular una operación no procesa devoluciones de dinero.
+
+## Mejoras futuras
+
+Estas ideas todavía no están implementadas; se proponen como posibles pasos para continuar el proyecto:
+
+- Publicar el sistema en un dominio para que se pueda acceder desde internet.
+- Guardar la base de datos en un servicio en la nube y limitar quién puede conectarse.
+- Configurar copias de seguridad fuera del computador y probar cómo recuperar la información.
+
+## Archivos de referencia
+
+- [`database/schema.sql`](database/schema.sql): crea las tablas de la base de datos.
+- [`backend/.env.example`](backend/.env.example): muestra qué datos necesita la conexión.
+- [`frontend/config.js`](frontend/config.js): indica a la página dónde encontrar el servidor.
+
+## Repositorio
+
+[Xrayum/SistemaInventarioKadonia](https://github.com/Xrayum/SistemaInventarioKadonia)

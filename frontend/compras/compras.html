@@ -1,21 +1,70 @@
 <h2>Compras</h2>
 
-<label for="c_proveedor">Proveedor:</label>
-<select id="c_proveedor" required>
-  <option value="">Cargando proveedores...</option>
-</select>
-<label for="c_producto">Producto:</label>
-<select id="c_producto" required>
-  <option value="">Cargando productos...</option>
-</select>
-<input id="c_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
-<button type="button" onclick="agregarCompra()">Registrar compra</button>
+<section class="transaction-form">
+  <h3>Registrar compra</h3>
+  <div class="transaction-fields">
+    <div class="transaction-field">
+      <label for="c_proveedor">Proveedor</label>
+      <select id="c_proveedor">
+        <option value="">Cargando proveedores...</option>
+      </select>
+    </div>
 
-<table>
-  <thead>
-    <tr>
-      <th>ID</th><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Total</th>
-    </tr>
-  </thead>
-  <tbody id="tablaCompras"><tr><td colspan="5">Cargando compras...</td></tr></tbody>
-</table>
+    <div class="transaction-field">
+      <label for="c_producto">Producto</label>
+      <select id="c_producto" required>
+        <option value="">Cargando productos...</option>
+      </select>
+    </div>
+
+    <div class="transaction-field">
+      <label for="c_cantidad">Cantidad</label>
+      <input id="c_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
+    </div>
+  </div>
+  <div class="transaction-actions">
+    <button type="button" onclick="agregarProductoCompra()">Agregar al carrito</button>
+  </div>
+  <p class="transaction-help">Proveedor opcional; selecciona “Sin proveedor” cuando no aplique.</p>
+  <small id="estadoProveedorCompra" class="transaction-status" aria-live="polite"></small>
+</section>
+
+<section class="table-section transaction-cart">
+  <h3>Productos de la compra</h3>
+  <div class="transaction-table-scroll">
+    <table>
+      <thead>
+        <tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th><th></th></tr>
+      </thead>
+      <tbody id="carritoCompras">
+        <tr><td colspan="5">Agrega productos para iniciar la compra.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="transaction-total">Total: <strong id="totalCompra">$0</strong></p>
+  <button id="registrarCompra" type="button" onclick="agregarCompra()" disabled>
+    Registrar compra
+  </button>
+</section>
+
+<section class="table-section transaction-history">
+  <h3>Historial de compras</h3>
+  <div class="transaction-table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Fecha</th><th>Proveedor</th><th>Productos</th>
+          <th>Total</th><th>Estado</th><th>Acción</th>
+        </tr>
+      </thead>
+      <tbody id="tablaCompras">
+        <tr><td colspan="7">Cargando compras...</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="history-pagination">
+    <button id="comprasAnterior" type="button" disabled>Anterior</button>
+    <span id="comprasPagina">Página 1</span>
+    <button id="comprasSiguiente" type="button" disabled>Siguiente</button>
+  </div>
+</section>

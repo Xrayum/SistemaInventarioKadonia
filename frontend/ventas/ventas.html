@@ -1,27 +1,76 @@
 <h2>Ventas</h2>
 
-<label for="v_producto">Producto:</label>
-<select id="v_producto" required>
-  <option value="">Cargando productos...</option>
-</select>
-<input id="v_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
-<label for="v_cliente">Cliente:</label>
-<select id="v_cliente">
-  <option value="">Venta sin cliente</option>
-</select>
-<label for="v_modo_pago">Forma de pago:</label>
-<select id="v_modo_pago">
-  <option value="Efectivo">Efectivo</option>
-  <option value="Tarjeta">Tarjeta</option>
-  <option value="Transferencia">Transferencia</option>
-</select>
-<button type="button" onclick="agregarVenta()">Registrar venta</button>
+<section class="transaction-form">
+  <h3>Registrar venta</h3>
+  <div class="transaction-fields">
+    <div class="transaction-field">
+      <label for="v_producto">Producto</label>
+      <select id="v_producto" required>
+        <option value="">Cargando productos...</option>
+      </select>
+    </div>
 
-<table>
-  <thead>
-    <tr>
-      <th>ID</th><th>Fecha</th><th>Cliente</th><th>Productos</th><th>Total</th>
-    </tr>
-  </thead>
-  <tbody id="tablaVentas"><tr><td colspan="5">Cargando ventas...</td></tr></tbody>
-</table>
+    <div class="transaction-field">
+      <label for="v_cantidad">Cantidad</label>
+      <input id="v_cantidad" type="number" min="1" step="1" placeholder="Cantidad" required>
+    </div>
+    <div class="transaction-field">
+      <label for="v_cliente">Cliente</label>
+      <select id="v_cliente">
+        <option value="">Venta sin cliente</option>
+      </select>
+    </div>
+
+    <div class="transaction-field">
+      <label for="v_modo_pago">Forma de pago</label>
+      <select id="v_modo_pago">
+        <option value="Efectivo">Efectivo</option>
+        <option value="Tarjeta">Tarjeta</option>
+        <option value="Transferencia">Transferencia</option>
+      </select>
+    </div>
+  </div>
+  <div class="transaction-actions">
+    <button type="button" onclick="agregarProductoVenta()">Agregar al carrito</button>
+  </div>
+</section>
+
+<section class="table-section transaction-cart">
+  <h3>Productos de la venta</h3>
+  <div class="transaction-table-scroll">
+    <table>
+      <thead>
+        <tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th><th></th></tr>
+      </thead>
+      <tbody id="carritoVentas">
+        <tr><td colspan="5">Agrega productos para iniciar la venta.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="transaction-total">Total: <strong id="totalVenta">$0</strong></p>
+  <button id="registrarVenta" type="button" onclick="agregarVenta()" disabled>
+    Registrar venta
+  </button>
+</section>
+
+<section class="table-section transaction-history">
+  <h3>Historial de ventas</h3>
+  <div class="transaction-table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Fecha</th><th>Cliente</th><th>Productos</th>
+          <th>Total</th><th>Estado</th><th>Acción</th>
+        </tr>
+      </thead>
+      <tbody id="tablaVentas">
+        <tr><td colspan="7">Cargando ventas...</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="history-pagination">
+    <button id="ventasAnterior" type="button" disabled>Anterior</button>
+    <span id="ventasPagina">Página 1</span>
+    <button id="ventasSiguiente" type="button" disabled>Siguiente</button>
+  </div>
+</section>

@@ -79,16 +79,18 @@ router.post("/", requireRole("administrador", "supervisor"), async (req, res) =>
     : Number(stock_minimo);
 
   if (
-    !Number.isInteger(categoria) ||
+    !Number.isSafeInteger(categoria) ||
     categoria <= 0 ||
     !Number.isFinite(compra) ||
     compra < 0 ||
     !Number.isFinite(venta) ||
     venta < 0 ||
-    !Number.isInteger(unidades) ||
+    !Number.isSafeInteger(unidades) ||
     unidades < 0 ||
-    !Number.isInteger(minimo) ||
-    minimo < 0
+    unidades > 4294967295 ||
+    !Number.isSafeInteger(minimo) ||
+    minimo < 0 ||
+    minimo > 4294967295
   ) {
     return res.status(400).json({
       mensaje: "Revisa la categoría, los precios y las cantidades."
@@ -176,6 +178,146 @@ router.post("/", requireRole("administrador", "supervisor"), async (req, res) =>
     console.error("Error guardando producto:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo guardar el producto."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.put("/:id", requireRole("administrador", "supervisor"), async (req, res) => {
+  const productId = Number(req.params.id);
+  const {
+    codigo,
+    referencia,
+    nombre,
+    id_categoria,
+    talla,
+    color,
+    precio_compra,
+    precio_venta,
+    stock_minimo
+  } = req.body;
+  const motivo = typeof req.body.motivo === "string" ? req.body.motivo.trim() : "";
+  const categoria = Number(id_categoria);
+  const compra = Number(precio_compra);
+  const venta = Number(precio_venta);
+  const minimo = Number(stock_minimo);
+
+  if (
+    !Number.isSafeInteger(productId) ||
+    productId <= 0 ||
+    typeof codigo !== "string" ||
+    !codigo.trim() ||
+    typeof referencia !== "string" ||
+    !referencia.trim() ||
+    typeof nombre !== "string" ||
+    !nombre.trim() ||
+    !Number.isSafeInteger(categoria) ||
+    categoria <= 0 ||
+    typeof talla !== "string" ||
+    !talla.trim() ||
+    typeof color !== "string" ||
+    !color.trim() ||
+    !Number.isFinite(compra) ||
+    compra < 0 ||
+    !Number.isFinite(venta) ||
+    venta < 0 ||
+    !Number.isSafeInteger(minimo) ||
+    minimo < 0 ||
+    minimo > 4294967295 ||
+    motivo.length < 3 ||
+    motivo.length > 255
+  ) {
+    return res.status(400).json({
+      mensaje: "Revisa los datos del producto y el motivo de actualización."
+    });
+  }
+
+  let connection;
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [products] = await connection.execute(
+      `SELECT codigo, referencia, nombre, id_categoria, talla, color,
+              precio_compra, precio_venta, stock_minimo
+       FROM productos
+       WHERE id_producto = ?
+       FOR UPDATE`,
+      [productId]
+    );
+    if (!products.length) {
+      const error = new Error("Producto no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+
+    await connection.execute(
+      `UPDATE productos
+       SET codigo = ?, referencia = ?, nombre = ?, id_categoria = ?,
+           talla = ?, color = ?, precio_compra = ?, precio_venta = ?,
+           stock_minimo = ?
+       WHERE id_producto = ?`,
+      [
+        codigo.trim(),
+        referencia.trim(),
+        nombre.trim(),
+        categoria,
+        talla.trim(),
+        color.trim(),
+        compra,
+        venta,
+        minimo,
+        productId
+      ]
+    );
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "producto_actualizado",
+      entidad: "producto",
+      entidadId: productId,
+      motivo,
+      detalles: {
+        antes: products[0],
+        despues: {
+          codigo: codigo.trim(),
+          referencia: referencia.trim(),
+          nombre: nombre.trim(),
+          id_categoria: categoria,
+          talla: talla.trim(),
+          color: color.trim(),
+          precio_compra: compra,
+          precio_venta: venta,
+          stock_minimo: minimo
+        }
+      }
+    });
+
+    await connection.commit();
+    return res.json({ mensaje: "Producto actualizado correctamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo actualización del producto:", rollbackError.message);
+      }
+    }
+    if (error.status) {
+      return res.status(error.status).json({ mensaje: error.message });
+    }
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        mensaje: "El código o la referencia del producto ya existen."
+      });
+    }
+    if (error.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(400).json({
+        mensaje: "La categoría seleccionada no existe."
+      });
+    }
+    console.error("Error actualizando producto:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo actualizar el producto."
     });
   } finally {
     if (connection) connection.release();

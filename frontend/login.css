@@ -43,17 +43,45 @@ button:hover{
 }
 
 html[data-tema="oscuro"] body{
-    background:#0f172a;
-    color:#e2e8f0;
+    color-scheme:dark;
+    background:#081523;
+    color:#edf2f7;
 }
 
 html[data-tema="oscuro"] .login-container{
-    background:#1e293b;
+    border:1px solid #30465d;
+    background:#10243a;
+    box-shadow:0 12px 32px #00000055;
+}
+
+html[data-tema="oscuro"] h1{
+    color:#f1d28c;
 }
 
 html[data-tema="oscuro"] input{
-    background:#0f172a;
-    border:1px solid #475569;
-    color:#e2e8f0;
+    border:1px solid #30465d;
+    background:#0b1c2e;
+    color:#edf2f7;
+}
+
+html[data-tema="oscuro"] input::placeholder{
+    color:#aebdcc;
+}
+
+html[data-tema="oscuro"] button{
+    border:1px solid #d3aa55;
+    background:#d3aa55;
+    color:#07111f;
+    font-weight:700;
+}
+
+html[data-tema="oscuro"] button:hover{
+    background:#e3bd6c;
+}
+
+html[data-tema="oscuro"] input:focus-visible,
+html[data-tema="oscuro"] button:focus-visible{
+    outline:2px solid #e3bd6c;
+    outline-offset:2px;
 }
 

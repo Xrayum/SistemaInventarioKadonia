@@ -16,6 +16,35 @@ button:hover {
   margin-bottom: 15px;
 }
 
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.form input,
+.form select {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+}
+
+.form label {
+  display: grid;
+  gap: 6px;
+}
+
+.form-field[hidden] {
+  display: none;
+}
+
+.form button {
+  min-height: 40px;
+  margin: 0;
+}
+
 input {
   margin: 5px;
   padding: 8px;
@@ -26,4 +55,34 @@ input {
 }
 .form[hidden] {
   display: none;
+}
+
+.product-search {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  max-width: 620px;
+  margin: 16px 0;
+}
+
+.product-search .form-field {
+  flex: 1;
+}
+
+.product-search input {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+}
+
+.product-search button {
+  min-height: 40px;
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .product-search {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }

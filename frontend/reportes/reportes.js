@@ -11,22 +11,64 @@ function iniciarReportes() {
   }
 }
 
-function actualizarFiltrosReporte() {
+async function actualizarFiltrosReporte() {
   const typeSelector = document.getElementById("tipoReporte");
   const period = document.getElementById("periodoReporte");
-  if (!typeSelector || !period) return;
+  const supplierFilter = document.getElementById("filtroProveedorReporte");
+  const supplierSelector = document.getElementById("proveedorReporte");
+  if (!typeSelector || !period || !supplierFilter || !supplierSelector) return;
 
   const isInventory = typeSelector.value === "inventario";
+  const isPurchases = typeSelector.value === "compras";
   period.hidden = isInventory;
+  supplierFilter.hidden = !isPurchases;
   if (isInventory) {
     document.getElementById("desdeReporte").value = "";
     document.getElementById("hastaReporte").value = "";
+  }
+  if (isPurchases) {
+    await cargarProveedoresReporte();
+  } else {
+    supplierSelector.value = "";
+  }
+}
+
+async function cargarProveedoresReporte() {
+  const selector = document.getElementById("proveedorReporte");
+  const status = document.getElementById("estadoProveedoresReporte");
+  if (!selector || !status) return;
+
+  selector.disabled = true;
+  status.textContent = "Cargando proveedores...";
+  let loaded = false;
+  try {
+    const suppliers = await apiFetch("/proveedores?incluirInactivos=1");
+    if (!Array.isArray(suppliers)) {
+      throw new Error("La API no devolvió una lista de proveedores válida.");
+    }
+    selector.replaceChildren(
+      new Option("Todos los proveedores", ""),
+      new Option("Sin proveedor", "sin_proveedor")
+    );
+    suppliers.forEach(supplier => {
+      selector.add(new Option(supplier.nombre, supplier.id_proveedor));
+    });
+    loaded = true;
+    status.textContent = "";
+  } catch (error) {
+    console.error("Error cargando proveedores para reportes:", error);
+    status.textContent = `No se pudieron cargar los proveedores: ${error.message}`;
+  } finally {
+    selector.disabled = !loaded;
   }
 }
 
 function obtenerConsultaReporte() {
   const params = new URLSearchParams();
-  params.set("tipo", document.getElementById("tipoReporte").value);
+  const type = document.getElementById("tipoReporte").value;
+  params.set("tipo", type);
+  const supplier = document.getElementById("proveedorReporte").value;
+  if (type === "compras" && supplier) params.set("proveedor", supplier);
   const from = document.getElementById("desdeReporte").value;
   const to = document.getElementById("hastaReporte").value;
   if (from) params.set("desde", from);
@@ -85,7 +127,11 @@ function renderReport(report) {
       : report.hasta
         ? `Hasta: ${report.hasta}`
         : "Periodo: todo el historial disponible";
-  metadata.textContent = `Generado por ${report.generadoPor} el ${generatedAt}. ${period}`;
+  const supplierFilter = report.tipo === "compras"
+    ? ` Proveedor: ${report.filtroProveedor}.`
+    : "";
+  metadata.textContent =
+    `Generado por ${report.generadoPor} el ${generatedAt}. ${period}.${supplierFilter}`;
   container.appendChild(metadata);
 
   if (report.tipo === "resumen") {
@@ -113,6 +159,20 @@ function renderReport(report) {
         product.referencia,
         product.cantidad,
         product.stock_minimo
+      ])
+    );
+    const purchasesHeading = document.createElement("h4");
+    purchasesHeading.textContent = "Compras recientes (máx. 20)";
+    container.appendChild(purchasesHeading);
+    agregarTabla(container,
+      ["Compra", "Fecha", "Proveedor", "Responsable", "Productos", "Total"],
+      report.ultimasCompras.map(purchase => [
+        purchase.id_compra,
+        new Date(purchase.fecha_compra).toLocaleString("es-CO"),
+        purchase.proveedor,
+        purchase.responsable,
+        purchase.productos,
+        formatReportMoney(purchase.total)
       ])
     );
     const salesHeading = document.createElement("h4");

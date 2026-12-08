@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+.backup.env
+*.sql.gz
 
 # Dependencias
 node_modules/

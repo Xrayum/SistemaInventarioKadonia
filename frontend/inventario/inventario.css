@@ -115,6 +115,58 @@
   cursor: pointer;
 }
 
+.ajuste-inventario {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid #d5deeb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ajuste-inventario h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ajuste-inventario[hidden] {
+  display: none;
+}
+
+.ajuste-campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ajuste-campo label {
+  font-weight: 600;
+}
+
+.ajuste-inventario input,
+.ajuste-inventario select {
+  width: 100%;
+  margin: 0;
+}
+
+.ajuste-inventario button {
+  min-height: 42px;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #173f70;
+  color: #fff;
+}
+
+html[data-tema="oscuro"] .ajuste-inventario {
+  border-color: var(--kadonia-border);
+  background: var(--kadonia-surface);
+  color: var(--kadonia-text);
+}
+
 @media (max-width: 700px) {
   .resumen-inventario {
     grid-template-columns: 1fr;

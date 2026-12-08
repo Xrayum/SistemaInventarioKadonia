@@ -1,19 +1,31 @@
 <h2>Reportes</h2>
+<p>Consulta resúmenes y análisis de ventas, compras e inventario. En compras puedes incluir todos los proveedores, filtrar uno o consultar las compras sin proveedor. Los PDF de esta sección son informes y no comprobantes de venta.</p>
 
 <section class="filtros-reporte">
-  <label for="tipoReporte">Tipo de reporte</label>
-  <select id="tipoReporte">
-    <option value="resumen">Resumen general</option>
-    <option value="ventas">Ventas por vendedor</option>
-    <option value="compras">Compras por responsable</option>
-    <option value="inventario">Inventario y stock bajo</option>
-  </select>
+  <label class="campo-filtro-reporte" for="tipoReporte">Tipo de reporte
+    <select id="tipoReporte">
+      <option value="resumen">Resumen general</option>
+      <option value="ventas">Ventas por vendedor</option>
+      <option value="compras">Compras por proveedor</option>
+      <option value="inventario">Inventario y stock bajo</option>
+    </select>
+  </label>
+
+  <label class="campo-filtro-reporte" id="filtroProveedorReporte" for="proveedorReporte" hidden>
+    Proveedor
+    <select id="proveedorReporte" disabled>
+      <option value="">Selecciona un proveedor</option>
+    </select>
+    <span id="estadoProveedoresReporte" aria-live="polite"></span>
+  </label>
 
   <div id="periodoReporte">
-    <label for="desdeReporte">Desde</label>
-    <input id="desdeReporte" type="date">
-    <label for="hastaReporte">Hasta</label>
-    <input id="hastaReporte" type="date">
+    <label for="desdeReporte">Desde
+      <input id="desdeReporte" type="date">
+    </label>
+    <label for="hastaReporte">Hasta
+      <input id="hastaReporte" type="date">
+    </label>
   </div>
   <p>El rango se aplica a ventas y compras; inventario muestra el estado actual.</p>
 

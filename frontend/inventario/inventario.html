@@ -1,12 +1,34 @@
+<div class="inventario">
 <h2>Inventario</h2>
 
 <p id="mensajeInventario" aria-live="polite"></p>
-<table>
-  <thead>
-    <tr>
-      <th>ID</th><th>Código</th><th>Producto</th><th>Talla</th><th>Color</th>
-      <th>Cantidad</th><th>Stock mínimo</th><th>Precio</th><th>Estado</th>
-    </tr>
-  </thead>
-  <tbody id="tablaInventario"><tr><td colspan="9">Cargando inventario...</td></tr></tbody>
-</table>
+<section id="ajusteInventario" class="ajuste-inventario" hidden>
+  <h3>Ajustar al conteo físico</h3>
+  <div class="ajuste-campo">
+    <label for="ajusteProducto">Producto</label>
+    <select id="ajusteProducto" required>
+      <option value="">Selecciona un producto</option>
+    </select>
+  </div>
+  <div class="ajuste-campo">
+    <label for="ajusteCantidad">Cantidad contada</label>
+    <input id="ajusteCantidad" type="number" min="0" step="1" required>
+  </div>
+  <div class="ajuste-campo">
+    <label for="ajusteMotivo">Motivo del ajuste</label>
+    <input id="ajusteMotivo" maxlength="255" placeholder="Ej. Conteo físico" required>
+  </div>
+  <button type="button" onclick="ajustarInventario()">Guardar ajuste</button>
+</section>
+<div class="tabla-contenedor">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Código</th><th>Producto</th><th>Talla</th><th>Color</th>
+        <th>Cantidad</th><th>Stock mínimo</th><th>Precio</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody id="tablaInventario"><tr><td colspan="9">Cargando inventario...</td></tr></tbody>
+  </table>
+</div>
+</div>

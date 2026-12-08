@@ -4,6 +4,7 @@ const db = require("../db");
 const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
+const { isValidEmail } = require("../utils/validation");
 
 router.use(authenticate);
 
@@ -30,30 +31,63 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const { nombre, documento, telefono, correo, direccion } = req.body;
+  const optionalFields = [documento, telefono, correo, direccion];
 
-  if (typeof nombre !== "string" || !nombre.trim()) {
+  if (
+    typeof nombre !== "string" ||
+    !nombre.trim() ||
+    optionalFields.some(value =>
+      value !== undefined && value !== null && typeof value !== "string"
+    )
+  ) {
     return res.status(400).json({
-      mensaje: "El nombre o empresa del cliente es obligatorio."
+      mensaje: "Ingresa un nombre y datos de contacto válidos."
     });
   }
 
+  const correoLimpio = typeof correo === "string" ? correo.trim() : "";
+  if (correoLimpio && !isValidEmail(correoLimpio)) {
+    return res.status(400).json({
+      mensaje: "El correo electrónico del cliente no es válido."
+    });
+  }
+
+  let connection;
   try {
-    const [result] = await db.promise().execute(
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
       `INSERT INTO clientes (nombre, documento, telefono, correo, direccion)
        VALUES (?, ?, ?, ?, ?)`,
       [
         nombre.trim(),
         documento?.trim() || null,
         telefono?.trim() || null,
-        correo?.trim() || null,
+        correoLimpio || null,
         direccion?.trim() || null
       ]
     );
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "cliente_creado",
+      entidad: "cliente",
+      entidadId: result.insertId,
+      motivo: "Cliente creado",
+      detalles: { nombre: nombre.trim() }
+    });
+    await connection.commit();
     return res.status(201).json({
       mensaje: "Cliente guardado correctamente.",
       id_cliente: result.insertId
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo alta de cliente:", rollbackError.message);
+      }
+    }
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         mensaje: "El documento o correo ya está registrado."
@@ -63,6 +97,8 @@ router.post("/", async (req, res) => {
     return res.status(500).json({
       mensaje: "No se pudo guardar el cliente."
     });
+  } finally {
+    if (connection) connection.release();
   }
 });
 

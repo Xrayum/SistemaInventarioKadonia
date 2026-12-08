@@ -41,11 +41,14 @@ async function cargarProveedores() {
 }
 
 async function guardarProveedor() {
+  const correoInput = document.getElementById("pr_correo");
+  if (!correoInput.reportValidity()) return;
+
   const supplier = {
     nombre: document.getElementById("pr_nombre").value.trim(),
     documento: document.getElementById("pr_documento").value.trim(),
     telefono: document.getElementById("pr_telefono").value.trim(),
-    correo: document.getElementById("pr_correo").value.trim(),
+    correo: correoInput.value.trim(),
     direccion: document.getElementById("pr_direccion").value.trim()
   };
 

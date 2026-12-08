@@ -1,14 +1,21 @@
 
 require("dotenv").config();
 
+const validateProductionConfig = require("./utils/production-config");
+validateProductionConfig(process.env);
+
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const db = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const frontendPath = path.resolve(__dirname, "..", "frontend");
 
-app.use(cors());
+if (process.env.NODE_ENV !== "production") {
+  app.use(cors());
+}
 app.use(express.json());
 
 // Rutas del sistema
@@ -24,6 +31,8 @@ app.use("/api/compras", require("./routes/compras.routes"));
 app.use("/api/reportes", require("./routes/reportes.routes"));
 app.use("/api/configuracion", require("./routes/configuracion.routes"));
 
+app.use(express.static(frontendPath));
+
 // Comprobar conexión con MySQL
 app.get("/api/salud", (req, res) => {
   db.query("SELECT DATABASE() AS base, 1 AS conectado", (err, results) => {
@@ -32,8 +41,7 @@ app.get("/api/salud", (req, res) => {
 
       return res.status(500).json({
         servidor: "Activo",
-        mysql: "Error de conexión",
-        detalle: err.message
+        mysql: "Error de conexión"
       });
     }
 

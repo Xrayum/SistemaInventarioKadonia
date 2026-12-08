@@ -48,7 +48,9 @@ async function guardarCliente() {
   const nombre = document.getElementById("cli_empresa").value.trim();
   const documento = document.getElementById("cli_nit").value.trim();
   const telefono = document.getElementById("cli_tel").value.trim();
-  const correo = document.getElementById("cli_correo").value.trim();
+  const correoInput = document.getElementById("cli_correo");
+  if (!correoInput.reportValidity()) return;
+  const correo = correoInput.value.trim();
 
   try {
     const result = await apiFetch("/clientes", {

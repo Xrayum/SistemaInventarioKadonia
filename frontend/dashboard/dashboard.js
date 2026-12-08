@@ -17,6 +17,10 @@ async function iniciarDashboard() {
     document.getElementById("stock-bajo").textContent = data.stockBajo;
 
     const stockList = document.getElementById("lista-stock");
+    const lowStockSection = document.getElementById("stock-bajo-section");
+    if (lowStockSection) {
+      lowStockSection.hidden = data.productosStockBajo.length === 0;
+    }
     if (stockList) {
       stockList.replaceChildren();
       data.productosStockBajo.forEach(product => {
@@ -56,9 +60,11 @@ function renderDashboardCharts(data) {
   const categoriesCanvas = document.getElementById("pieChart");
   if (!salesCanvas || !categoriesCanvas || typeof Chart === "undefined") return;
 
-  Chart.defaults.color = document.documentElement.dataset.tema === "oscuro"
-    ? "#e2e8f0"
+  const isDark = document.documentElement.dataset.tema === "oscuro";
+  Chart.defaults.color = isDark
+    ? "#edf2f7"
     : "#666666";
+  Chart.defaults.borderColor = isDark ? "#30465d" : "#e2e8f0";
 
   if (ventasChart) ventasChart.destroy();
   if (categoriasChart) categoriasChart.destroy();
@@ -75,7 +81,11 @@ function renderDashboardCharts(data) {
       datasets: [{
         label: "Ventas",
         data: data.ventasSemana.map(row => Number(row.total)),
-        borderWidth: 2
+        borderColor: isDark ? "#d3aa55" : "#173f70",
+        pointBackgroundColor: isDark ? "#e3bd6c" : "#c79a3b",
+        pointBorderColor: isDark ? "#10243a" : "#ffffff",
+        borderWidth: 2,
+        tension: 0.25
       }]
     }
   });
@@ -85,7 +95,12 @@ function renderDashboardCharts(data) {
     data: {
       labels: data.productosPorCategoria.map(row => row.nombre),
       datasets: [{
-        data: data.productosPorCategoria.map(row => Number(row.total))
+        data: data.productosPorCategoria.map(row => Number(row.total)),
+        backgroundColor: isDark
+          ? ["#d3aa55", "#416a8b", "#7a9bba", "#51637a", "#b7c4d1", "#8e6b25"]
+          : ["#173f70", "#c79a3b", "#416a8b", "#7a9bba", "#9aa9b8", "#8e6b25"],
+        borderColor: isDark ? "#10243a" : "#ffffff",
+        borderWidth: 2
       }]
     }
   });

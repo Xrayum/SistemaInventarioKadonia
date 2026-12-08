@@ -1,17 +1,33 @@
 <h2>Clientes</h2>
 
-<input id="cli_empresa" placeholder="Nombre o empresa" required>
-<input id="cli_nit" placeholder="Documento / NIT">
-<input id="cli_tel" placeholder="Teléfono">
-<input id="cli_correo" type="email" placeholder="Correo electrónico">
-<button onclick="guardarCliente()">Guardar</button>
+<section class="form-grid">
+  <label class="form-field" for="cli_empresa">
+    <span>Nombre o empresa</span>
+    <input id="cli_empresa" placeholder="Nombre o empresa" required>
+  </label>
+  <label class="form-field" for="cli_nit">
+    <span>Documento / NIT</span>
+    <input id="cli_nit" placeholder="Documento / NIT">
+  </label>
+  <label class="form-field" for="cli_tel">
+    <span>Teléfono</span>
+    <input id="cli_tel" placeholder="Teléfono">
+  </label>
+  <label class="form-field" for="cli_correo">
+    <span>Correo electrónico</span>
+    <input id="cli_correo" type="email" placeholder="Correo electrónico">
+  </label>
+  <button type="button" onclick="guardarCliente()">Guardar</button>
+</section>
 
-<table>
-  <thead>
-    <tr>
-      <th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Correo</th>
-      <th>Estado</th><th>Acción</th>
-    </tr>
-  </thead>
-  <tbody id="tablaClientes"><tr><td colspan="6">Cargando clientes...</td></tr></tbody>
-</table>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Correo</th>
+        <th>Estado</th><th>Acción</th>
+      </tr>
+    </thead>
+    <tbody id="tablaClientes"><tr><td colspan="6">Cargando clientes...</td></tr></tbody>
+  </table>
+</div>

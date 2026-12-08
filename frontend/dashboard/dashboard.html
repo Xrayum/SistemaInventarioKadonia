@@ -24,7 +24,7 @@
 
     </div>
 
-    <div class="table-section">
+    <div class="table-section" id="stock-bajo-section" hidden>
         <h2>Productos con stock bajo</h2>
         <ul id="lista-stock"></ul>
     </div>
@@ -45,22 +45,19 @@
 
         <h2>Últimas Ventas</h2>
 
-        <table>
-
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Cliente</th>
-                    <th>Producto</th>
-                    <th>Total</th>
-                </tr>
-            </thead>
-
-            <tbody id="tabla-ventas">
-
-            </tbody>
-
-        </table>
+        <div class="dashboard-table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Cliente</th>
+                        <th>Producto</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-ventas"></tbody>
+            </table>
+        </div>
 
     </div>
 

@@ -7,6 +7,7 @@ const pageInitializers = {
   "productos/productos.html": () => iniciarProductos(),
   "inventario/inventario.html": () => iniciarInventario(),
   "ventas/ventas.html": () => iniciarVentas(),
+  "facturacion/facturacion.html": () => iniciarFacturacion(),
   "compras/compras.html": () => iniciarCompras(),
   "reportes/reportes.html": () => iniciarReportes(),
   "clientes/clientes.html": () => iniciarClientes(),

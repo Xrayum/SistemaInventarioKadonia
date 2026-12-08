@@ -1,44 +1,120 @@
 <h2>Productos</h2>
 
- <div class="form">
-  <input id="p_codigo" placeholder="Código (ej. JN-004)" required>
-  <input id="p_referencia" placeholder="Referencia (ej. KAD-103)" required>
-  <input id="p_nombre" placeholder="Nombre del jean" required>
+<div class="form">
+  <label class="form-field" for="p_codigo">
+    <span>Código</span>
+    <input id="p_codigo" placeholder="Ej. JN-004" required>
+  </label>
+  <label class="form-field" for="p_referencia">
+    <span>Referencia</span>
+    <input id="p_referencia" placeholder="Ej. KAD-103" required>
+  </label>
+  <label class="form-field" for="p_nombre">
+    <span>Nombre del jean</span>
+    <input id="p_nombre" placeholder="Nombre del jean" required>
+  </label>
 
-  <label for="p_categoria">Categoría:</label>
-  <select id="p_categoria" required>
-    <option value="">Selecciona una categoría</option>
-  </select>
+  <label class="form-field" for="p_categoria">
+    <span>Categoría</span>
+    <select id="p_categoria" required>
+      <option value="">Selecciona una categoría</option>
+    </select>
+  </label>
 
-  <input id="p_talla" placeholder="Talla (ej. 8, 10, 12)" required>
-  <input id="p_color" placeholder="Color" required>
-  <input id="p_compra" type="number" min="0" step="0.01" placeholder="Precio de compra" required>
-  <input id="p_precio" type="number" min="0" step="0.01" placeholder="Precio de venta" required>
-  <input id="p_cantidad" type="number" min="0" step="1" placeholder="Cantidad" required>
-  <input id="p_stock_minimo" type="number" min="0" step="1" value="5" placeholder="Stock mínimo">
+  <label class="form-field" for="p_talla">
+    <span>Talla</span>
+    <input id="p_talla" placeholder="Ej. 8, 10, 12" required>
+  </label>
+  <label class="form-field" for="p_color">
+    <span>Color</span>
+    <input id="p_color" placeholder="Color" required>
+  </label>
+  <label class="form-field" for="p_compra">
+    <span>Precio de compra</span>
+    <input id="p_compra" type="number" min="0" step="0.01" placeholder="0.00" required>
+  </label>
+  <label class="form-field" for="p_precio">
+    <span>Precio de venta</span>
+    <input id="p_precio" type="number" min="0" step="0.01" placeholder="0.00" required>
+  </label>
+  <label class="form-field" for="p_cantidad">
+    <span>Cantidad</span>
+    <input id="p_cantidad" type="number" min="0" step="1" placeholder="0" required>
+  </label>
+  <label class="form-field" for="p_stock_minimo">
+    <span>Stock mínimo</span>
+    <input id="p_stock_minimo" type="number" min="0" step="1" value="5" placeholder="5">
+  </label>
+  <label id="p_motivoField" class="form-field" for="p_motivo" hidden>
+    <span>Motivo de la actualización</span>
+    <input id="p_motivo" maxlength="255" placeholder="Motivo de la actualización">
+  </label>
   <button type="button" onclick="guardarProducto()">Guardar</button>
+  <button id="cancelarEdicionProducto" type="button" onclick="cancelarEdicionProducto()" hidden>
+    Cancelar edición
+  </button>
 </div>
 
-<input id="buscarProducto" placeholder="Buscar..." onkeyup="buscarProducto()">
-<button onclick="buscarProducto()">Buscar</button>
+<div class="product-search">
+  <label class="form-field" for="buscarProducto">
+    <span>Buscar producto</span>
+    <input id="buscarProducto" placeholder="Código, referencia o nombre" onkeyup="buscarProducto()">
+  </label>
+  <button type="button" onclick="buscarProducto()">Buscar</button>
+</div>
 
+<section id="administrarCategorias" class="table-section" hidden>
+  <h3>Administrar categorías</h3>
+  <div class="form category-form">
+    <label class="form-field" for="nombreCategoria">
+      <span>Nombre de la categoría</span>
+      <input id="nombreCategoria" maxlength="100" placeholder="Nombre de la categoría" required>
+    </label>
+    <label class="form-field" for="descripcionCategoria">
+      <span>Descripción</span>
+      <input id="descripcionCategoria" maxlength="255" placeholder="Descripción">
+    </label>
+    <label id="motivoCategoriaField" class="form-field" for="motivoCategoria" hidden>
+      <span>Motivo de actualización</span>
+      <input id="motivoCategoria" maxlength="255" placeholder="Motivo de actualización">
+    </label>
+    <button id="guardarCategoria" type="button" onclick="guardarCategoria()">
+      Crear categoría
+    </button>
+    <button id="cancelarEdicionCategoria" type="button" onclick="cancelarEdicionCategoria()" hidden>
+      Cancelar edición
+    </button>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Categoría</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr>
+      </thead>
+      <tbody id="tablaCategorias">
+        <tr><td colspan="4">Cargando categorías...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 
-<table>
-  <thead>
-    <tr>
-      <th>ID</th>
-      <th>Código</th>
-      <th>Nombre</th>
-      <th>Precio de venta</th>
-      <th>Cantidad</th>
-      <th>Talla</th>
-      <th>Estado</th>
-      <th>Acción</th>
-    </tr>
-  </thead>
-  <tbody id="tablaProductos">
-    <tr>
-      <td colspan="8">Cargando productos...</td>
-    </tr>
-  </tbody>
-</table>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Código</th>
+        <th>Nombre</th>
+        <th>Precio de venta</th>
+        <th>Cantidad</th>
+        <th>Talla</th>
+        <th>Estado</th>
+        <th>Acción</th>
+      </tr>
+    </thead>
+    <tbody id="tablaProductos">
+      <tr>
+        <td colspan="8">Cargando productos...</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

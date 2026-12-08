@@ -4,8 +4,14 @@ let inventario = [];
 async function iniciarInventario() {
   const tabla = document.getElementById("tablaInventario");
   const mensaje = document.getElementById("mensajeInventario");
+  const ajuste = document.getElementById("ajusteInventario");
 
   if (!tabla) return;
+  if (ajuste) {
+    ajuste.hidden = !["administrador", "supervisor"].includes(
+      window.usuarioActual?.rol
+    );
+  }
 
   tabla.innerHTML =
     '<tr><td colspan="9">Cargando inventario...</td></tr>';
@@ -35,8 +41,24 @@ async function iniciarInventario() {
 function renderInventario() {
   const tabla = document.getElementById("tablaInventario");
   const mensaje = document.getElementById("mensajeInventario");
+  const selectorAjuste = document.getElementById("ajusteProducto");
 
   if (!tabla) return;
+  if (selectorAjuste) {
+    const seleccionActual = selectorAjuste.value;
+    selectorAjuste.replaceChildren(new Option("Selecciona un producto", ""));
+    inventario.forEach(producto => {
+      selectorAjuste.add(new Option(
+        `${producto.nombre} (${producto.codigo})`,
+        producto.id_producto
+      ));
+    });
+    if (inventario.some(producto =>
+      String(producto.id_producto) === seleccionActual
+    )) {
+      selectorAjuste.value = seleccionActual;
+    }
+  }
 
   const totalProductos = inventario.length;
 
@@ -116,6 +138,40 @@ function renderInventario() {
     mensaje.textContent = productosStockBajo.length
       ? `Atención: ${productosStockBajo.length} producto(s) tienen stock bajo.`
       : "Inventario actualizado. No hay productos con stock bajo.";
+  }
+}
+
+async function ajustarInventario() {
+  const productoSeleccionado = document.getElementById("ajusteProducto").value;
+  const cantidadIngresada = document.getElementById("ajusteCantidad").value;
+  const id_producto = Number(productoSeleccionado);
+  const cantidad = Number(cantidadIngresada);
+  const motivo = document.getElementById("ajusteMotivo").value.trim();
+
+  if (
+    !productoSeleccionado ||
+    !Number.isInteger(id_producto) ||
+    id_producto <= 0 ||
+    cantidadIngresada.trim() === "" ||
+    !Number.isInteger(cantidad) ||
+    cantidad < 0 ||
+    motivo.length < 3
+  ) {
+    alert("Selecciona un producto, ingresa el conteo físico y explica el motivo.");
+    return;
+  }
+
+  try {
+    const result = await apiFetch("/inventario/ajustes", {
+      method: "POST",
+      body: JSON.stringify({ id_producto, cantidad, motivo })
+    });
+    alert(result.mensaje);
+    document.getElementById("ajusteCantidad").value = "";
+    document.getElementById("ajusteMotivo").value = "";
+    await iniciarInventario();
+  } catch (error) {
+    alert(error.message);
   }
 }
 
