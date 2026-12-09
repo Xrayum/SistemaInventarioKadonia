@@ -4,6 +4,7 @@ const db = require("../db");
 const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
+const preciosProductoValidos = require("../utils/precios-producto");
 
 router.use(authenticate);
 
@@ -81,10 +82,7 @@ router.post("/", requireRole("administrador", "supervisor"), async (req, res) =>
   if (
     !Number.isSafeInteger(categoria) ||
     categoria <= 0 ||
-    !Number.isFinite(compra) ||
-    compra < 0 ||
-    !Number.isFinite(venta) ||
-    venta < 0 ||
+    !preciosProductoValidos(compra, venta) ||
     !Number.isSafeInteger(unidades) ||
     unidades < 0 ||
     unidades > 4294967295 ||
@@ -218,10 +216,7 @@ router.put("/:id", requireRole("administrador", "supervisor"), async (req, res) 
     !talla.trim() ||
     typeof color !== "string" ||
     !color.trim() ||
-    !Number.isFinite(compra) ||
-    compra < 0 ||
-    !Number.isFinite(venta) ||
-    venta < 0 ||
+    !preciosProductoValidos(compra, venta) ||
     !Number.isSafeInteger(minimo) ||
     minimo < 0 ||
     minimo > 4294967295 ||

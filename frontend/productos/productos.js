@@ -7,6 +7,25 @@ function puedeAdministrarCatalogo() {
   return ["administrador", "supervisor"].includes(window.usuarioActual?.rol);
 }
 
+function restablecerControles(formulario) {
+  if (!formulario) return;
+
+  formulario.querySelectorAll("input, select, textarea").forEach(control => {
+    if (control instanceof HTMLSelectElement) {
+      let hasDefaultSelection = false;
+      Array.from(control.options).forEach(option => {
+        option.selected = option.defaultSelected;
+        if (option.defaultSelected) hasDefaultSelection = true;
+      });
+      if (!hasDefaultSelection && !control.multiple) control.selectedIndex = 0;
+    } else if (control.type === "checkbox" || control.type === "radio") {
+      control.checked = control.defaultChecked;
+    } else {
+      control.value = control.defaultValue;
+    }
+  });
+}
+
 async function iniciarProductos() {
   const tabla = document.getElementById("tablaProductos");
   if (!tabla) return;
@@ -180,7 +199,7 @@ function editarProducto(producto) {
 function cancelarEdicionProducto() {
   productoEnEdicion = null;
   const form = document.querySelector(".form");
-  if (form) form.reset();
+  restablecerControles(form);
   const cantidad = document.getElementById("p_cantidad");
   if (cantidad) {
     cantidad.disabled = false;
@@ -275,6 +294,18 @@ async function guardarProducto() {
     return;
   }
 
+  const precioCompra = Number(datos.precio_compra);
+  const precioVenta = Number(datos.precio_venta);
+  if (
+    Number.isFinite(precioCompra) &&
+    Number.isFinite(precioVenta) &&
+    precioVenta <= precioCompra
+  ) {
+    alert("El precio de venta debe ser mayor que el precio de compra.");
+    document.getElementById("p_precio").focus();
+    return;
+  }
+
   const button = document.querySelector(
     '.form button[onclick="guardarProducto()"]'
   );
@@ -333,7 +364,7 @@ function editarCategoria(category) {
 function cancelarEdicionCategoria() {
   categoriaEnEdicion = null;
   const form = document.querySelector(".category-form");
-  if (form) form.reset();
+  restablecerControles(form);
   const reason = document.getElementById("motivoCategoria");
   if (reason) document.getElementById("motivoCategoriaField").hidden = true;
   const saveButton = document.getElementById("guardarCategoria");
