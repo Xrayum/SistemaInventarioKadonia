@@ -49,7 +49,7 @@ function renderInventario() {
     selectorAjuste.replaceChildren(new Option("Selecciona un producto", ""));
     inventario.forEach(producto => {
       selectorAjuste.add(new Option(
-        `${producto.nombre} (${producto.codigo})`,
+        `${producto.nombre} - Color: ${producto.color} - Talla: ${producto.talla} (${producto.codigo})`,
         producto.id_producto
       ));
     });

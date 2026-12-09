@@ -188,9 +188,9 @@ function createReportPdf(report) {
     const summary = report.resumen;
     const cards = [
       {
-        label: "VENTAS",
-        value: formatCurrency(summary.ventas.total),
-        detail: `${summary.ventas.cantidad} transacciones`
+        label: "VENTAS NETAS",
+        value: formatCurrency(summary.ventas.neto),
+        detail: "tras descontar reembolsos"
       },
       {
         label: "COMPRAS",
@@ -234,11 +234,20 @@ function createReportPdf(report) {
     document.y = y + cardHeight + 12;
     document.font("Helvetica").fontSize(8).fillColor(colors.muted)
       .text(
-        "Ventas y compras respetan el periodo seleccionado; el inventario corresponde al estado actual.",
+        `Ventas brutas: ${formatCurrency(summary.ventas.total)} · ` +
+        `Reembolsos: ${formatCurrency(summary.ventas.reembolsos)} · ` +
+        `Ventas netas: ${formatCurrency(summary.ventas.neto)}`,
         x,
         document.y,
         { width }
       );
+    document.y += 24;
+    document.text(
+      "Compras respetan el periodo seleccionado; el inventario corresponde al estado actual.",
+      x,
+      document.y,
+      { width }
+    );
     document.y += 18;
   }
 
@@ -251,7 +260,9 @@ function createReportPdf(report) {
         sale.vendedor,
         sale.productos || "Sin detalle",
         sale.modo_pago || "—",
-        formatCurrency(sale.total)
+        formatCurrency(sale.total),
+        formatCurrency(sale.monto_reembolsado),
+        formatCurrency(sale.total_neto)
       ]);
     }
     return sales.map(sale => [
@@ -259,7 +270,9 @@ function createReportPdf(report) {
       formatDate(sale.fecha_venta),
       sale.cliente,
       sale.productos || "Sin detalle",
-      formatCurrency(sale.total)
+      formatCurrency(sale.total),
+      formatCurrency(sale.monto_reembolsado),
+      formatCurrency(sale.total_neto)
     ]);
   }
 
@@ -282,14 +295,18 @@ function createReportPdf(report) {
     drawSection(`Productos con stock bajo (${report.productosStockBajo.length})`);
     drawTable(
       [
-        { title: "Producto", width: 220 },
-        { title: "Referencia", width: 115 },
-        { title: "Unidades", width: 80, align: "right" },
-        { title: "Mínimo", width: 101, align: "right" }
+        { title: "Producto", width: 140 },
+        { title: "Referencia", width: 85 },
+        { title: "Color", width: 70 },
+        { title: "Talla", width: 50 },
+        { title: "Unidades", width: 75, align: "right" },
+        { title: "Mínimo", width: 96, align: "right" }
       ],
       report.productosStockBajo.map(product => [
         product.nombre,
         product.referencia,
+        product.color,
+        product.talla,
         Number(product.cantidad),
         Number(product.stock_minimo)
       ]),
@@ -311,11 +328,13 @@ function createReportPdf(report) {
     drawSection("Últimas ventas");
     drawTable(
       [
-        { title: "Venta", width: 50 },
-        { title: "Fecha", width: 75 },
-        { title: "Cliente", width: 100 },
-        { title: "Productos", width: 190 },
-        { title: "Total", width: 101, align: "right" }
+        { title: "Venta", width: 40 },
+        { title: "Fecha", width: 60 },
+        { title: "Cliente", width: 80 },
+        { title: "Productos", width: 130 },
+        { title: "Bruto", width: 65, align: "right" },
+        { title: "Reembolso", width: 65, align: "right" },
+        { title: "Neto", width: 76, align: "right" }
       ],
       salesRows(report.registros, false),
       "No hay ventas para mostrar."
@@ -324,13 +343,15 @@ function createReportPdf(report) {
     drawSection("Ventas registradas");
     drawTable(
       [
-        { title: "Venta", width: 45 },
-        { title: "Fecha", width: 72 },
-        { title: "Cliente", width: 78 },
-        { title: "Vendedor", width: 72 },
-        { title: "Productos", width: 135 },
-        { title: "Pago", width: 55 },
-        { title: "Total", width: 59, align: "right" }
+        { title: "Venta", width: 36 },
+        { title: "Fecha", width: 56 },
+        { title: "Cliente", width: 58 },
+        { title: "Vendedor", width: 58 },
+        { title: "Productos", width: 122 },
+        { title: "Pago", width: 48 },
+        { title: "Bruto", width: 50, align: "right" },
+        { title: "Reembolso", width: 44, align: "right" },
+        { title: "Neto", width: 44, align: "right" }
       ],
       salesRows(report.registros, true),
       "No hay ventas para el periodo seleccionado."
@@ -353,15 +374,19 @@ function createReportPdf(report) {
     drawSection("Estado de productos activos");
     drawTable(
       [
-        { title: "Producto", width: 165 },
-        { title: "Categoría", width: 100 },
-        { title: "Unidades", width: 60, align: "right" },
-        { title: "Mínimo", width: 60, align: "right" },
-        { title: "Estado", width: 131 }
+        { title: "Producto", width: 130 },
+        { title: "Categoría", width: 76 },
+        { title: "Color", width: 78 },
+        { title: "Talla", width: 46 },
+        { title: "Unidades", width: 54, align: "right" },
+        { title: "Mínimo", width: 54, align: "right" },
+        { title: "Estado", width: 78 }
       ],
       report.registros.map(product => [
         `${product.nombre}\n${product.codigo || product.referencia || ""}`,
         product.categoria,
+        product.color,
+        product.talla,
         Number(product.cantidad),
         Number(product.stock_minimo),
         Number(product.cantidad) <= Number(product.stock_minimo)

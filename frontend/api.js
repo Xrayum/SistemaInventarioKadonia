@@ -41,6 +41,22 @@ window.apiFetch = async (path, options = {}) => {
   return data;
 };
 
+window.confirmarEliminacionDefinitiva = async (path, label) => {
+  const reason = prompt(`Motivo para eliminar definitivamente ${label}:`);
+  if (reason === null) return null;
+  if (reason.trim().length < 3) {
+    alert("Escribe un motivo de al menos 3 caracteres.");
+    return null;
+  }
+  if (!confirm(`Esta acción no se puede deshacer. ¿Eliminar definitivamente ${label}?`)) {
+    return null;
+  }
+  return window.apiFetch(path, {
+    method: "DELETE",
+    body: JSON.stringify({ motivo: reason.trim() })
+  });
+};
+
 window.apiDownload = async (path, filename) => {
   const headers = {};
   const token = localStorage.getItem("token");

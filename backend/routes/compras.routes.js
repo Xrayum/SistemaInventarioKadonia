@@ -33,7 +33,10 @@ router.get("/", async (req, res) => {
     const [purchases] = await database.query(
       `SELECT c.id_compra, c.fecha_compra, c.total, c.estado,
               COALESCE(p.nombre, 'Sin proveedor') AS proveedor,
-              GROUP_CONCAT(pr.nombre ORDER BY pr.nombre SEPARATOR ', ') AS productos
+              GROUP_CONCAT(
+                CONCAT(pr.nombre, ' - Color: ', pr.color, ' - Talla: ', pr.talla)
+                ORDER BY pr.nombre, pr.color, pr.talla SEPARATOR ', '
+              ) AS productos
        FROM compras c
        LEFT JOIN proveedores p ON p.id_proveedor = c.id_proveedor
        LEFT JOIN detalle_compras d ON d.id_compra = c.id_compra

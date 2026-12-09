@@ -33,7 +33,7 @@ router.get("/dashboard", async (req, res) => {
       );
     }
     const [lowStock] = await database.query(
-      `SELECT p.id_producto, p.referencia, p.nombre,
+      `SELECT p.id_producto, p.referencia, p.nombre, p.color, p.talla,
               COALESCE(i.cantidad, 0) AS cantidad, p.stock_minimo
        FROM productos p
        LEFT JOIN inventario i ON i.id_producto = p.id_producto
@@ -44,8 +44,23 @@ router.get("/dashboard", async (req, res) => {
     );
     const [recentSales] = await database.query(
       `SELECT v.id_venta, v.fecha_venta, v.total,
+              COALESCE(
+                (SELECT SUM(r.monto) FROM reembolsos r
+                 WHERE r.id_venta = v.id_venta),
+                0
+              ) AS monto_reembolsado,
+              v.total - COALESCE(
+                (SELECT SUM(r.monto) FROM reembolsos r
+                 WHERE r.id_venta = v.id_venta),
+                0
+              ) AS total_neto,
               COALESCE(c.nombre, 'Venta general') AS cliente,
-              GROUP_CONCAT(p.nombre ORDER BY p.nombre SEPARATOR ', ') AS productos
+              GROUP_CONCAT(
+                CONCAT(
+                  p.nombre, ' - Color: ', p.color, ' - Talla: ', p.talla
+                )
+                ORDER BY p.nombre, p.color, p.talla SEPARATOR ', '
+              ) AS productos
        FROM ventas v
        LEFT JOIN clientes c ON c.id_cliente = v.id_cliente
        LEFT JOIN detalle_ventas d ON d.id_venta = v.id_venta
@@ -191,9 +206,22 @@ async function getSalesRows(database, options, limit) {
     `SELECT v.id_venta, v.fecha_venta, v.modo_pago, v.total,
             COALESCE(c.nombre, 'Venta general') AS cliente,
             u.nombre_completo AS vendedor,
+            COALESCE(
+              (SELECT SUM(r.monto) FROM reembolsos r
+               WHERE r.id_venta = v.id_venta),
+              0
+            ) AS monto_reembolsado,
+            v.total - COALESCE(
+              (SELECT SUM(r.monto) FROM reembolsos r
+               WHERE r.id_venta = v.id_venta),
+              0
+            ) AS total_neto,
             GROUP_CONCAT(
-              CONCAT(p.nombre, ' x', d.cantidad)
-              ORDER BY p.nombre SEPARATOR ', '
+              CONCAT(
+                p.nombre, ' - Color: ', p.color, ' - Talla: ', p.talla,
+                ' x', d.cantidad
+              )
+              ORDER BY p.nombre, p.color, p.talla SEPARATOR ', '
             ) AS productos
      FROM ventas v
      INNER JOIN usuarios u ON u.id_usuario = v.id_usuario
@@ -229,8 +257,11 @@ async function getPurchaseRows(database, options, limit) {
             COALESCE(p.nombre, 'Sin proveedor') AS proveedor,
             u.nombre_completo AS responsable,
             GROUP_CONCAT(
-              CONCAT(pr.nombre, ' x', d.cantidad)
-              ORDER BY pr.nombre SEPARATOR ', '
+              CONCAT(
+                pr.nombre, ' - Color: ', pr.color, ' - Talla: ', pr.talla,
+                ' x', d.cantidad
+              )
+              ORDER BY pr.nombre, pr.color, pr.talla SEPARATOR ', '
             ) AS productos
      FROM compras c
      INNER JOIN usuarios u ON u.id_usuario = c.id_usuario
@@ -249,7 +280,8 @@ async function getPurchaseRows(database, options, limit) {
 
 async function getInventoryRows(database) {
   const [rows] = await database.query(
-    `SELECT p.codigo, p.referencia, p.nombre, c.nombre AS categoria,
+    `SELECT p.codigo, p.referencia, p.nombre, p.color, p.talla,
+            c.nombre AS categoria,
             COALESCE(i.cantidad, 0) AS cantidad, p.stock_minimo
      FROM productos p
      INNER JOIN categorias c ON c.id_categoria = p.id_categoria
@@ -278,6 +310,11 @@ async function buildReport(database, options, generatedBy) {
       options,
       ["estado = 'completada'"]
     );
+    const refundsFilter = getDateFilter(
+      "v.fecha_venta",
+      options,
+      ["v.estado = 'completada'"]
+    );
     const purchasesFilter = getDateFilter(
       "fecha_compra",
       options,
@@ -293,6 +330,13 @@ async function buildReport(database, options, generatedBy) {
        FROM compras ${purchasesFilter.where}`,
       purchasesFilter.values
     );
+    const [[refunds]] = await database.query(
+      `SELECT COALESCE(SUM(r.monto), 0) AS total
+       FROM reembolsos r
+       INNER JOIN ventas v ON v.id_venta = r.id_venta
+       ${refundsFilter.where}`,
+      refundsFilter.values
+    );
     const [[products]] = await database.query(
       `SELECT COUNT(*) AS cantidad,
               COALESCE(SUM(i.cantidad), 0) AS unidades
@@ -301,7 +345,7 @@ async function buildReport(database, options, generatedBy) {
        WHERE p.estado = 1`
     );
     const [lowStock] = await database.query(
-      `SELECT p.nombre, p.referencia, p.stock_minimo,
+      `SELECT p.nombre, p.referencia, p.color, p.talla, p.stock_minimo,
               COALESCE(i.cantidad, 0) AS cantidad
        FROM productos p
        LEFT JOIN inventario i ON i.id_producto = p.id_producto
@@ -312,7 +356,9 @@ async function buildReport(database, options, generatedBy) {
     report.resumen = {
       ventas: {
         cantidad: Number(sales.cantidad),
-        total: Number(sales.total)
+        total: Number(sales.total),
+        reembolsos: Number(refunds.total),
+        neto: Number(sales.total) - Number(refunds.total)
       },
       compras: {
         cantidad: Number(purchases.cantidad),

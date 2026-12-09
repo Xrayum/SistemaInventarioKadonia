@@ -5,6 +5,10 @@ const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
 const { isValidEmail } = require("../utils/validation");
+const {
+  assertNoReferences,
+  parsePermanentDeleteRequest
+} = require("../utils/permanent-delete");
 
 router.use(authenticate);
 
@@ -159,6 +163,67 @@ router.patch("/:id/estado", requireRole("administrador", "supervisor"), async (r
     console.error("Error cambiando estado del cliente:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo actualizar el estado del cliente."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.delete("/:id", requireRole("administrador"), async (req, res) => {
+  let connection;
+  try {
+    const { id: clientId, reason } = parsePermanentDeleteRequest(
+      req.params.id,
+      req.body.motivo
+    );
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [clients] = await connection.execute(
+      "SELECT nombre FROM clientes WHERE id_cliente = ? FOR UPDATE",
+      [clientId]
+    );
+    if (!clients.length) {
+      const error = new Error("Cliente no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+    const [[references]] = await connection.execute(
+      "SELECT COUNT(*) AS ventas FROM ventas WHERE id_cliente = ?",
+      [clientId]
+    );
+    assertNoReferences({ "ventas asociadas": references.ventas });
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "cliente_eliminado_definitivamente",
+      entidad: "cliente",
+      entidadId: clientId,
+      motivo: reason,
+      detalles: { nombre: clients[0].nombre }
+    });
+    await connection.execute(
+      "DELETE FROM clientes WHERE id_cliente = ?",
+      [clientId]
+    );
+    await connection.commit();
+    return res.json({ mensaje: "Cliente eliminado definitivamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo eliminación del cliente:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451) {
+      return res.status(409).json({
+        mensaje: "No se puede eliminar el cliente porque tiene ventas asociadas."
+      });
+    }
+    console.error("Error eliminando cliente definitivamente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo eliminar definitivamente el cliente."
     });
   } finally {
     if (connection) connection.release();

@@ -29,6 +29,13 @@ async function cargarUsuarios() {
         button.textContent = user.estado ? "Desactivar" : "Reactivar";
         button.addEventListener("click", () => cambiarEstadoUsuario(user));
         action.appendChild(button);
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Eliminar definitivamente";
+        deleteButton.addEventListener("click", () =>
+          eliminarUsuarioDefinitivamente(user)
+        );
+        action.appendChild(deleteButton);
       }
     });
     if (users.length === 0) {
@@ -77,6 +84,20 @@ async function cambiarEstadoUsuario(user) {
       method: "PATCH",
       body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
     });
+    alert(result.mensaje);
+    await cargarUsuarios();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function eliminarUsuarioDefinitivamente(user) {
+  try {
+    const result = await window.confirmarEliminacionDefinitiva(
+      `/usuarios/${user.id_usuario}`,
+      `al usuario «${user.nombre_completo}»`
+    );
+    if (!result) return;
     alert(result.mensaje);
     await cargarUsuarios();
   } catch (error) {

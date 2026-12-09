@@ -183,6 +183,50 @@ CREATE TABLE IF NOT EXISTS detalle_ventas (
     CHECK (cantidad > 0 AND precio_unitario >= 0 AND descuento >= 0 AND subtotal >= 0)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS reembolsos (
+  id_reembolso INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_venta INT UNSIGNED NOT NULL,
+  id_usuario INT UNSIGNED NOT NULL,
+  fecha_reembolso TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  monto DECIMAL(12, 2) NOT NULL,
+  metodo_pago VARCHAR(40) NOT NULL,
+  motivo VARCHAR(255) NOT NULL,
+  PRIMARY KEY (id_reembolso),
+  KEY idx_reembolsos_venta_fecha (id_venta, fecha_reembolso),
+  CONSTRAINT fk_reembolsos_ventas
+    FOREIGN KEY (id_venta) REFERENCES ventas (id_venta)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT fk_reembolsos_usuarios
+    FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT chk_reembolsos_monto CHECK (monto > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS detalle_reembolsos (
+  id_detalle_reembolso INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_reembolso INT UNSIGNED NOT NULL,
+  id_detalle_venta INT UNSIGNED NOT NULL,
+  cantidad_devuelta INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id_detalle_reembolso),
+  UNIQUE KEY uq_detalle_reembolsos_linea (
+    id_reembolso,
+    id_detalle_venta
+  ),
+  KEY idx_detalle_reembolsos_detalle_venta (id_detalle_venta),
+  CONSTRAINT fk_detalle_reembolsos_reembolsos
+    FOREIGN KEY (id_reembolso) REFERENCES reembolsos (id_reembolso)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT fk_detalle_reembolsos_detalle_ventas
+    FOREIGN KEY (id_detalle_venta)
+    REFERENCES detalle_ventas (id_detalle_venta)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT chk_detalle_reembolsos_cantidad CHECK (cantidad_devuelta > 0)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS compras (
   id_compra INT UNSIGNED NOT NULL AUTO_INCREMENT,
   id_proveedor INT UNSIGNED NULL,

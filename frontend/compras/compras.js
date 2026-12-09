@@ -59,7 +59,7 @@ async function cargarProductosCompra() {
     selector.replaceChildren(new Option("Selecciona un producto", ""));
     products.forEach(product => {
       selector.add(new Option(
-        `${product.nombre} - ${product.talla} (${product.codigo})`,
+        `${product.nombre} - Color: ${product.color} - Talla: ${product.talla} (${product.codigo})`,
         product.id_producto
       ));
     });
@@ -149,7 +149,7 @@ function agregarProductoCompra() {
   } else {
     carritoCompra.push({
       id_producto: idProducto,
-      nombre: `${product.nombre} - ${product.talla}`,
+      nombre: `${product.nombre} - Color: ${product.color} - Talla: ${product.talla}`,
       precio: Number(product.precio_compra),
       cantidad
     });

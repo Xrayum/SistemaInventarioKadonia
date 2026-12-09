@@ -5,6 +5,10 @@ const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
 const { isValidEmail } = require("../utils/validation");
+const {
+  assertNoReferences,
+  parsePermanentDeleteRequest
+} = require("../utils/permanent-delete");
 
 router.use(authenticate, requireRole("administrador", "supervisor"));
 
@@ -157,6 +161,67 @@ router.patch("/:id/estado", async (req, res) => {
     console.error("Error cambiando estado del proveedor:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo actualizar el estado del proveedor."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.delete("/:id", requireRole("administrador"), async (req, res) => {
+  let connection;
+  try {
+    const { id: supplierId, reason } = parsePermanentDeleteRequest(
+      req.params.id,
+      req.body.motivo
+    );
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [suppliers] = await connection.execute(
+      "SELECT nombre FROM proveedores WHERE id_proveedor = ? FOR UPDATE",
+      [supplierId]
+    );
+    if (!suppliers.length) {
+      const error = new Error("Proveedor no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+    const [[references]] = await connection.execute(
+      "SELECT COUNT(*) AS compras FROM compras WHERE id_proveedor = ?",
+      [supplierId]
+    );
+    assertNoReferences({ "compras asociadas": references.compras });
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "proveedor_eliminado_definitivamente",
+      entidad: "proveedor",
+      entidadId: supplierId,
+      motivo: reason,
+      detalles: { nombre: suppliers[0].nombre }
+    });
+    await connection.execute(
+      "DELETE FROM proveedores WHERE id_proveedor = ?",
+      [supplierId]
+    );
+    await connection.commit();
+    return res.json({ mensaje: "Proveedor eliminado definitivamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo eliminación del proveedor:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451) {
+      return res.status(409).json({
+        mensaje: "No se puede eliminar el proveedor porque tiene compras asociadas."
+      });
+    }
+    console.error("Error eliminando proveedor definitivamente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo eliminar definitivamente el proveedor."
     });
   } finally {
     if (connection) connection.release();

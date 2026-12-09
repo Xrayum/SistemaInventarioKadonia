@@ -4,6 +4,10 @@ const db = require("../db");
 const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
+const {
+  assertNoReferences,
+  parsePermanentDeleteRequest
+} = require("../utils/permanent-delete");
 
 router.use(authenticate);
 
@@ -230,6 +234,67 @@ router.patch("/:id/estado", requireRole("administrador", "supervisor"), async (r
     console.error("Error cambiando estado de categoría:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo actualizar el estado de la categoría."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.delete("/:id", requireRole("administrador"), async (req, res) => {
+  let connection;
+  try {
+    const { id: categoryId, reason } = parsePermanentDeleteRequest(
+      req.params.id,
+      req.body.motivo
+    );
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [categories] = await connection.execute(
+      "SELECT nombre FROM categorias WHERE id_categoria = ? FOR UPDATE",
+      [categoryId]
+    );
+    if (!categories.length) {
+      const error = new Error("Categoría no encontrada.");
+      error.status = 404;
+      throw error;
+    }
+    const [[references]] = await connection.execute(
+      "SELECT COUNT(*) AS productos FROM productos WHERE id_categoria = ?",
+      [categoryId]
+    );
+    assertNoReferences({ "productos asociados": references.productos });
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "categoria_eliminada_definitivamente",
+      entidad: "categoria",
+      entidadId: categoryId,
+      motivo: reason,
+      detalles: { nombre: categories[0].nombre }
+    });
+    await connection.execute(
+      "DELETE FROM categorias WHERE id_categoria = ?",
+      [categoryId]
+    );
+    await connection.commit();
+    return res.json({ mensaje: "Categoría eliminada definitivamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo eliminación de categoría:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451) {
+      return res.status(409).json({
+        mensaje: "No se puede eliminar la categoría porque tiene productos asociados."
+      });
+    }
+    console.error("Error eliminando categoría definitivamente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo eliminar definitivamente la categoría."
     });
   } finally {
     if (connection) connection.release();

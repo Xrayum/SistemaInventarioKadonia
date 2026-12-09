@@ -36,7 +36,7 @@ async function iniciarProductos() {
   const panelCategorias = document.getElementById("administrarCategorias");
   if (formulario) formulario.hidden = !puedeAdministrarCatalogo();
   if (panelCategorias) panelCategorias.hidden = !puedeAdministrarCatalogo();
-  tabla.innerHTML = '<tr><td colspan="8">Cargando productos...</td></tr>';
+  tabla.innerHTML = '<tr><td colspan="9">Cargando productos...</td></tr>';
 
   try {
     const query = puedeAdministrarCatalogo() ? "?incluirInactivos=1" : "";
@@ -56,7 +56,7 @@ async function iniciarProductos() {
     renderProductos();
   } catch (error) {
     console.error("Error al cargar productos:", error);
-    tabla.innerHTML = `<tr><td colspan="8">${error.message}</td></tr>`;
+    tabla.innerHTML = `<tr><td colspan="9">${error.message}</td></tr>`;
   }
 }
 
@@ -105,6 +105,16 @@ function renderTablaCategorias() {
     stateButton.textContent = Number(category.estado) ? "Desactivar" : "Reactivar";
     stateButton.addEventListener("click", () => cambiarEstadoCategoria(category));
     actions.appendChild(stateButton);
+
+    if (window.esAdministrador?.()) {
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.textContent = "Eliminar definitivamente";
+      deleteButton.addEventListener("click", () =>
+        eliminarCategoriaDefinitivamente(category)
+      );
+      actions.appendChild(deleteButton);
+    }
   });
 }
 
@@ -113,7 +123,7 @@ function renderProductos(lista = productos) {
   if (!tabla) return;
 
   if (lista.length === 0) {
-    tabla.innerHTML = '<tr><td colspan="8">No hay productos registrados.</td></tr>';
+    tabla.innerHTML = '<tr><td colspan="9">No hay productos registrados.</td></tr>';
     return;
   }
 
@@ -130,6 +140,7 @@ function renderProductos(lista = productos) {
       }),
       producto.cantidad,
       producto.talla,
+      producto.color,
       Number(producto.estado) ? "Activo" : "Inactivo"
     ].forEach(valor => {
       fila.insertCell().textContent = valor ?? "";
@@ -148,6 +159,16 @@ function renderProductos(lista = productos) {
       stateButton.textContent = Number(producto.estado) ? "Desactivar" : "Reactivar";
       stateButton.addEventListener("click", () => cambiarEstadoProducto(producto));
       accion.appendChild(stateButton);
+
+      if (window.esAdministrador?.()) {
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Eliminar definitivamente";
+        deleteButton.addEventListener("click", () =>
+          eliminarProductoDefinitivamente(producto)
+        );
+        accion.appendChild(deleteButton);
+      }
     } else {
       accion.textContent = "—";
     }
@@ -241,6 +262,20 @@ async function cambiarEstadoProducto(producto) {
       method: "PATCH",
       body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
     });
+    alert(result.mensaje);
+    await iniciarProductos();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function eliminarProductoDefinitivamente(producto) {
+  try {
+    const result = await window.confirmarEliminacionDefinitiva(
+      `/productos/${producto.id_producto}`,
+      `el producto «${producto.nombre}»`
+    );
+    if (!result) return;
     alert(result.mensaje);
     await iniciarProductos();
   } catch (error) {
@@ -431,6 +466,20 @@ async function cambiarEstadoCategoria(category) {
         body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
       }
     );
+    alert(result.mensaje);
+    await iniciarProductos();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function eliminarCategoriaDefinitivamente(category) {
+  try {
+    const result = await window.confirmarEliminacionDefinitiva(
+      `/categorias/${category.id_categoria}`,
+      `la categoría «${category.nombre}»`
+    );
+    if (!result) return;
     alert(result.mensaje);
     await iniciarProductos();
   } catch (error) {

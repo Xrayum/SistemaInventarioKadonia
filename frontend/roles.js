@@ -22,6 +22,8 @@ if (!localStorage.getItem("token") || !paginaEsperada) {
   window.location.replace(paginaEsperada);
 } else {
   window.usuarioActual = usuarioSesion;
+  window.esAdministrador = () =>
+    window.usuarioActual?.rol === "administrador";
   const label = document.getElementById("usuarioSesion");
   if (label) {
     label.textContent = `${usuarioSesion.nombre} · ${usuarioSesion.rol}`;

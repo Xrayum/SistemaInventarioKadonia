@@ -60,11 +60,11 @@
       <thead>
         <tr>
           <th>ID</th><th>Fecha</th><th>Cliente</th><th>Productos</th>
-          <th>Total</th><th>Estado</th><th>Acción</th>
+          <th>Total</th><th>Reembolsado</th><th>Estado</th><th>Acción</th>
         </tr>
       </thead>
       <tbody id="tablaVentas">
-        <tr><td colspan="7">Cargando ventas...</td></tr>
+        <tr><td colspan="8">Cargando ventas...</td></tr>
       </tbody>
     </table>
   </div>
@@ -74,3 +74,55 @@
     <button id="ventasSiguiente" type="button" disabled>Siguiente</button>
   </div>
 </section>
+
+<dialog id="reembolsoDialog">
+<h3>Registrar reembolso</h3>
+<p>Registra aquí un pago devuelto por fuera del sistema. Esto no transfiere dinero.</p>
+<p id="reembolsoVentaInfo"></p>
+
+<label for="reembolsoMonto">Monto reembolsado</label>
+<input id="reembolsoMonto" type="number" min="0.01" step="0.01" required>
+
+<label for="reembolsoMetodo">Método de reembolso</label>
+<select id="reembolsoMetodo" required>
+  <option value="Efectivo">Efectivo</option>
+  <option value="Tarjeta">Tarjeta</option>
+  <option value="Transferencia">Transferencia</option>
+</select>
+
+<h4>Unidades devueltas físicamente (opcional)</h4>
+<div class="transaction-table-scroll">
+  <table>
+  <thead>
+    <tr><th>Producto</th><th>Vendidas</th><th>Ya devueltas</th><th>Devolver ahora</th></tr>
+  </thead>
+  <tbody id="reembolsoItems"></tbody>
+  </table>
+</div>
+
+<label for="reembolsoMotivo">Motivo</label>
+<textarea id="reembolsoMotivo" minlength="3" maxlength="255" required></textarea>
+<label>
+  <input id="confirmarPagoReembolso" type="checkbox">
+  Confirmo que ya devolví este dinero por fuera del sistema.
+</label>
+<div class="transaction-actions">
+  <button id="btnGuardarReembolso" type="button" onclick="guardarReembolso()">
+  Registrar reembolso
+  </button>
+  <button type="button" onclick="cerrarDialogoReembolso()">Cancelar</button>
+</div>
+</dialog>
+
+<dialog id="historialReembolsosDialog">
+  <h3 id="historialReembolsosTitulo">Reembolsos de la venta</h3>
+  <div class="transaction-table-scroll">
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Monto</th><th>Método</th><th>Motivo</th><th>Productos devueltos</th></tr>
+      </thead>
+      <tbody id="historialReembolsos"></tbody>
+    </table>
+  </div>
+  <button type="button" onclick="cerrarHistorialReembolsos()">Cerrar</button>
+</dialog>

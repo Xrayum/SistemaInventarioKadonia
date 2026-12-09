@@ -1,6 +1,7 @@
 let productosVenta = [];
 let carritoVenta = [];
 let paginaVentas = 1;
+let ventaActivaReembolso = null;
 const ventasPorPagina = 20;
 
 async function iniciarVentas() {
@@ -37,7 +38,7 @@ async function cargarProductosVenta() {
     selector.replaceChildren(new Option("Selecciona un producto", ""));
     products.forEach(product => {
       selector.add(new Option(
-        `${product.nombre} - ${product.talla} (stock: ${product.cantidad})`,
+        `${product.nombre} - Color: ${product.color} - Talla: ${product.talla} (stock: ${product.cantidad})`,
         product.id_producto
       ));
     });
@@ -80,18 +81,38 @@ async function cargarVentas() {
 
     pageData.items.forEach(sale => {
       const row = table.insertRow();
+      const totalReembolsado = Number(sale.monto_reembolsado || 0);
+      const totalVenta = Number(sale.total);
+      const estado = sale.estado === "anulada"
+        ? "Anulada"
+        : totalReembolsado >= totalVenta
+          ? "Reembolsada"
+          : totalReembolsado > 0
+            ? "Reembolso parcial"
+            : "Completada";
       [
         sale.id_venta,
         new Date(sale.fecha_venta).toLocaleString("es-CO"),
         sale.cliente,
         sale.productos || "",
         formatearMonedaVenta(sale.total),
-        sale.estado === "anulada" ? "Anulada" : "Completada"
+        formatearMonedaVenta(totalReembolsado),
+        estado
       ].forEach(value => {
         row.insertCell().textContent = value;
       });
 
       const actionCell = row.insertCell();
+      if (sale.estado === "completada" && puedeAnularVentas() &&
+          totalReembolsado < totalVenta) {
+        const refundButton = document.createElement("button");
+        refundButton.type = "button";
+        refundButton.textContent = "Registrar reembolso";
+        refundButton.addEventListener("click", () =>
+          abrirDialogoReembolso(sale)
+        );
+        actionCell.appendChild(refundButton);
+      }
       if (sale.estado === "completada") {
         const receiptButton = document.createElement("button");
         receiptButton.type = "button";
@@ -101,7 +122,20 @@ async function cargarVentas() {
         );
         actionCell.appendChild(receiptButton);
       }
-      if (puedeAnularVentas() && sale.estado !== "anulada") {
+      if (puedeAnularVentas() && totalReembolsado > 0) {
+        const historyButton = document.createElement("button");
+        historyButton.type = "button";
+        historyButton.textContent = "Ver reembolsos";
+        historyButton.addEventListener("click", () =>
+          verHistorialReembolsos(sale.id_venta)
+        );
+        actionCell.appendChild(historyButton);
+      }
+      if (
+        puedeAnularVentas() &&
+        sale.estado === "completada" &&
+        totalReembolsado === 0
+      ) {
         const cancelButton = document.createElement("button");
         cancelButton.type = "button";
         cancelButton.textContent = "Anular";
@@ -114,7 +148,7 @@ async function cargarVentas() {
     });
 
     if (pageData.items.length === 0) {
-      table.innerHTML = '<tr><td colspan="7">No hay ventas en esta página.</td></tr>';
+      table.innerHTML = '<tr><td colspan="8">No hay ventas en esta página.</td></tr>';
     }
     document.getElementById("ventasPagina").textContent =
       `Página ${pageData.pagina} de ${pageData.totalPaginas}`;
@@ -123,7 +157,7 @@ async function cargarVentas() {
       pageData.pagina >= pageData.totalPaginas;
   } catch (error) {
     console.error("Error cargando ventas:", error);
-    table.innerHTML = `<tr><td colspan="7">${error.message}</td></tr>`;
+    table.innerHTML = `<tr><td colspan="8">${error.message}</td></tr>`;
   }
 }
 
@@ -155,7 +189,7 @@ function agregarProductoVenta() {
   } else {
     carritoVenta.push({
       id_producto: idProducto,
-      nombre: `${product.nombre} - ${product.talla}`,
+      nombre: `${product.nombre} - Color: ${product.color} - Talla: ${product.talla}`,
       precio: Number(product.precio_venta),
       cantidad,
       disponible: Number(product.cantidad)
@@ -254,6 +288,143 @@ function puedeAnularVentas() {
   return ["administrador", "supervisor"].includes(window.usuarioActual?.rol);
 }
 
+async function abrirDialogoReembolso(sale) {
+  try {
+    const data = await apiFetch(
+      `/ventas/${sale.id_venta}/reembolsos/disponibles`
+    );
+    if (Number(data.venta.monto_disponible) <= 0) {
+      throw new Error("Esta venta ya no tiene saldo disponible para reembolsar.");
+    }
+
+    ventaActivaReembolso = sale.id_venta;
+    document.getElementById("reembolsoVentaInfo").textContent =
+      `Venta #${sale.id_venta}. Saldo máximo: ` +
+      formatearMonedaVenta(data.venta.monto_disponible);
+    const amountInput = document.getElementById("reembolsoMonto");
+    amountInput.max = data.venta.monto_disponible;
+    amountInput.value = data.venta.monto_disponible;
+    document.getElementById("reembolsoMetodo").value =
+      ["Efectivo", "Tarjeta", "Transferencia"].includes(sale.modo_pago)
+        ? sale.modo_pago
+        : "Efectivo";
+    document.getElementById("reembolsoMotivo").value = "";
+    document.getElementById("confirmarPagoReembolso").checked = false;
+
+    const itemsTable = document.getElementById("reembolsoItems");
+    itemsTable.replaceChildren();
+    data.items.forEach(item => {
+      const row = itemsTable.insertRow();
+      row.insertCell().textContent =
+        `${item.nombre} - Color: ${item.color} - Talla: ${item.talla}`;
+      row.insertCell().textContent = item.cantidad_vendida;
+      row.insertCell().textContent = item.cantidad_devuelta;
+      const quantityCell = row.insertCell();
+      const quantityInput = document.createElement("input");
+      quantityInput.type = "number";
+      quantityInput.min = "0";
+      quantityInput.max = String(item.cantidad_disponible);
+      quantityInput.step = "1";
+      quantityInput.value = "0";
+      quantityInput.dataset.detalleVenta = String(item.id_detalle_venta);
+      quantityInput.setAttribute(
+        "aria-label",
+        `Unidades devueltas de ${item.nombre}`
+      );
+      quantityCell.appendChild(quantityInput);
+    });
+
+    document.getElementById("reembolsoDialog").showModal();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function cerrarDialogoReembolso() {
+  document.getElementById("reembolsoDialog").close();
+  ventaActivaReembolso = null;
+}
+
+async function guardarReembolso() {
+  if (!ventaActivaReembolso) return;
+  const amountInput = document.getElementById("reembolsoMonto");
+  const reasonInput = document.getElementById("reembolsoMotivo");
+  const amount = amountInput.value;
+  const reason = reasonInput.value.trim();
+  if (!amountInput.reportValidity() || !reasonInput.reportValidity()) return;
+  const paymentConfirmed =
+    document.getElementById("confirmarPagoReembolso").checked;
+  if (!paymentConfirmed) {
+    alert("Confirma que el dinero ya fue devuelto por fuera del sistema.");
+    return;
+  }
+
+  const returnedItems = Array.from(
+    document.querySelectorAll("#reembolsoItems input[data-detalle-venta]")
+  ).map(input => ({
+    id_detalle_venta: Number(input.dataset.detalleVenta),
+    cantidad: Number(input.value)
+  })).filter(item => item.cantidad > 0);
+  const button = document.getElementById("btnGuardarReembolso");
+  button.disabled = true;
+
+  try {
+    const result = await apiFetch(
+      `/ventas/${ventaActivaReembolso}/reembolsos`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          monto: amount,
+          metodo_pago: document.getElementById("reembolsoMetodo").value,
+          motivo: reason,
+          confirmado_externamente: paymentConfirmed,
+          items: returnedItems
+        })
+      }
+    );
+    alert(result.mensaje);
+    cerrarDialogoReembolso();
+    await Promise.all([
+      cargarVentas(),
+      cargarProductosVenta(),
+      actualizarAlertaStockTrasVenta()
+    ]);
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function verHistorialReembolsos(saleId) {
+  try {
+    const data = await apiFetch(`/ventas/${saleId}/reembolsos`);
+    const table = document.getElementById("historialReembolsos");
+    const title = document.getElementById("historialReembolsosTitulo");
+    title.textContent = `Reembolsos de la venta #${saleId}`;
+    table.replaceChildren();
+    data.items.forEach(refund => {
+      const row = table.insertRow();
+      [
+        new Date(refund.fecha_reembolso).toLocaleString("es-CO"),
+        formatearMonedaVenta(refund.monto),
+        refund.metodo_pago,
+        refund.motivo,
+        refund.productos_devuelto || "Sin productos devueltos"
+      ].forEach(value => {
+        row.insertCell().textContent = value;
+      });
+    });
+    document.getElementById("historialReembolsosDialog").showModal();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function cerrarHistorialReembolsos() {
+  document.getElementById("historialReembolsosDialog").close();
+}
+
 async function descargarComprobanteVenta(idVenta) {
   try {
     await apiDownload(
@@ -275,8 +446,8 @@ async function anularVenta(sale) {
     return;
   }
   if (!confirm(
-    "La anulación devolverá los productos al inventario. " +
-    "El sistema no procesa reembolsos de dinero. ¿Continuar?"
+    "La anulación devuelve todos los productos al inventario, pero no registra " +
+    "un reembolso de dinero. ¿Continuar?"
   )) return;
 
   try {

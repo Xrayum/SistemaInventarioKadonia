@@ -25,7 +25,12 @@ async function iniciarDashboard() {
       stockList.replaceChildren();
       data.productosStockBajo.forEach(product => {
         const item = document.createElement("li");
-        item.textContent = `${product.referencia} (${product.cantidad})`;
+        item.textContent = [
+          product.nombre || product.referencia,
+          product.color ? `Color: ${product.color}` : "",
+          product.talla ? `Talla: ${product.talla}` : "",
+          `Stock: ${product.cantidad}`
+        ].filter(Boolean).join(" - ");
         stockList.appendChild(item);
       });
     }
@@ -40,7 +45,9 @@ async function iniciarDashboard() {
           sale.id_venta,
           sale.cliente,
           sale.productos || "",
-          formatearMoneda(sale.total)
+          formatearMoneda(sale.total),
+          formatearMoneda(sale.monto_reembolsado),
+          formatearMoneda(sale.total_neto)
         ].forEach(value => {
           row.insertCell().textContent = value;
         });

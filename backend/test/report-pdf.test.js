@@ -26,7 +26,12 @@ function baseReport(tipo, registros = []) {
     generadoPor: "Usuario de prueba",
     generadoEn: "2026-12-08T15:00:00.000Z",
     resumen: {
-      ventas: { cantidad: 2, total: 130000 },
+      ventas: {
+        cantidad: 2,
+        total: 130000,
+        reembolsos: 10000,
+        neto: 120000
+      },
       compras: { cantidad: 1, total: 50000 },
       productos: { cantidad: 3, unidades: 12 }
     },
@@ -70,6 +75,8 @@ test("genera PDF de reportes de ventas, compras, inventario y resumen", async ()
       vendedor: "Usuario de prueba",
       productos: "Jean recto x1",
       modo_pago: "Efectivo",
+      monto_reembolsado: 0,
+      total_neto: 85000,
       total: 85000
     }]),
     purchaseReport,
@@ -98,6 +105,8 @@ test("continúa las tablas de reportes en páginas adicionales", async () => {
     vendedor: "Usuario de prueba",
     productos: "Jean recto clásico talla 32 x1",
     modo_pago: "Efectivo",
+    monto_reembolsado: 0,
+    total_neto: 85000,
     total: 85000
   }));
   const pdf = await getPdfBuffer(createReportPdf(baseReport("ventas", sales)));

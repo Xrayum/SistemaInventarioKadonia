@@ -29,6 +29,15 @@ async function cargarProveedores() {
       button.textContent = supplier.estado ? "Desactivar" : "Reactivar";
       button.addEventListener("click", () => cambiarEstadoProveedor(supplier));
       action.appendChild(button);
+      if (window.esAdministrador?.()) {
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Eliminar definitivamente";
+        deleteButton.addEventListener("click", () =>
+          eliminarProveedorDefinitivamente(supplier)
+        );
+        action.appendChild(deleteButton);
+      }
     });
 
     if (suppliers.length === 0) {
@@ -89,6 +98,20 @@ async function cambiarEstadoProveedor(supplier) {
       method: "PATCH",
       body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
     });
+    alert(result.mensaje);
+    await cargarProveedores();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function eliminarProveedorDefinitivamente(supplier) {
+  try {
+    const result = await window.confirmarEliminacionDefinitiva(
+      `/proveedores/${supplier.id_proveedor}`,
+      `al proveedor «${supplier.nombre}»`
+    );
+    if (!result) return;
     alert(result.mensaje);
     await cargarProveedores();
   } catch (error) {

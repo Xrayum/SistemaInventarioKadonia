@@ -5,6 +5,10 @@ const db = require("../db");
 const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
+const {
+  assertNoReferences,
+  parsePermanentDeleteRequest
+} = require("../utils/permanent-delete");
 
 router.use(authenticate, requireRole("administrador"));
 
@@ -184,6 +188,108 @@ router.patch("/:id/estado", async (req, res) => {
     console.error("Error cambiando estado del usuario:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo actualizar el estado del usuario."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  let connection;
+  try {
+    const { id: userId, reason } = parsePermanentDeleteRequest(
+      req.params.id,
+      req.body.motivo
+    );
+    if (userId === Number(req.user.id)) {
+      const error = new Error("No puedes eliminar definitivamente tu propia cuenta.");
+      error.status = 409;
+      throw error;
+    }
+
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [users] = await connection.execute(
+      `SELECT u.nombre_completo, u.usuario, u.estado, r.nombre AS rol
+       FROM usuarios u
+       INNER JOIN roles r ON r.id_rol = u.id_rol
+       WHERE u.id_usuario = ?
+       FOR UPDATE`,
+      [userId]
+    );
+    if (!users.length) {
+      const error = new Error("Usuario no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+
+    if (users[0].rol === "administrador") {
+      const [activeAdmins] = await connection.query(
+        `SELECT u.id_usuario
+         FROM usuarios u
+         INNER JOIN roles r ON r.id_rol = u.id_rol
+         WHERE r.nombre = 'administrador' AND u.estado = 1
+         FOR UPDATE`
+      );
+      if (activeAdmins.every(admin => Number(admin.id_usuario) === userId)) {
+        const error = new Error(
+          "Debe quedar al menos un administrador activo en el sistema."
+        );
+        error.status = 409;
+        throw error;
+      }
+    }
+
+    const [[references]] = await connection.execute(
+      `SELECT
+         (SELECT COUNT(*) FROM ventas WHERE id_usuario = ?) AS ventas,
+         (SELECT COUNT(*) FROM compras WHERE id_usuario = ?) AS compras,
+         (SELECT COUNT(*) FROM reembolsos WHERE id_usuario = ?) AS reembolsos,
+         (SELECT COUNT(*) FROM movimientos_inventario WHERE id_usuario = ?) AS movimientos`,
+      [userId, userId, userId, userId]
+    );
+    assertNoReferences({
+      "ventas registradas": references.ventas,
+      "compras registradas": references.compras,
+      "reembolsos registrados": references.reembolsos,
+      "movimientos de inventario": references.movimientos
+    });
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "usuario_eliminado_definitivamente",
+      entidad: "usuario",
+      entidadId: userId,
+      motivo: reason,
+      detalles: {
+        nombre: users[0].nombre_completo,
+        usuario: users[0].usuario,
+        rol: users[0].rol
+      }
+    });
+    await connection.execute(
+      "DELETE FROM usuarios WHERE id_usuario = ?",
+      [userId]
+    );
+    await connection.commit();
+    return res.json({ mensaje: "Usuario eliminado definitivamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo eliminación del usuario:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451) {
+      return res.status(409).json({
+        mensaje: "No se puede eliminar el usuario porque tiene registros relacionados."
+      });
+    }
+    console.error("Error eliminando usuario definitivamente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo eliminar definitivamente el usuario."
     });
   } finally {
     if (connection) connection.release();

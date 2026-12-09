@@ -10,6 +10,13 @@ const {
   aggregateInventoryItems,
   planInventoryReversal
 } = require("../utils/inventory-reversal");
+const {
+  getRemainingRefundCents,
+  moneyToCents,
+  parseRefundRequest,
+  planReturnedItems,
+  validateRefundBalance
+} = require("../utils/refunds");
 
 router.use(authenticate);
 
@@ -41,7 +48,15 @@ function listSales(completedOnly) {
       const [sales] = await database.query(
         `SELECT v.id_venta, v.fecha_venta, v.total, v.estado, v.modo_pago,
                 COALESCE(c.nombre, 'Venta general') AS cliente,
-                GROUP_CONCAT(p.nombre ORDER BY p.nombre SEPARATOR ', ') AS productos
+                COALESCE(
+                  (SELECT SUM(r.monto) FROM reembolsos r
+                   WHERE r.id_venta = v.id_venta),
+                  0
+                ) AS monto_reembolsado,
+                GROUP_CONCAT(
+                  CONCAT(p.nombre, ' - Color: ', p.color, ' - Talla: ', p.talla)
+                  ORDER BY p.nombre, p.color, p.talla SEPARATOR ', '
+                ) AS productos
          FROM ventas v
          LEFT JOIN clientes c ON c.id_cliente = v.id_cliente
          LEFT JOIN detalle_ventas d ON d.id_venta = v.id_venta
@@ -74,6 +89,316 @@ function listSales(completedOnly) {
 
 router.get("/", listSales(false));
 router.get("/comprobantes", listSales(true));
+
+router.get(
+  "/:id/reembolsos",
+  requireRole("administrador", "supervisor"),
+  async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isSafeInteger(saleId) || saleId <= 0) {
+      return res.status(400).json({ mensaje: "El número de venta no es válido." });
+    }
+
+    try {
+      const database = db.promise();
+      const [sales] = await database.query(
+        "SELECT id_venta FROM ventas WHERE id_venta = ?",
+        [saleId]
+      );
+      if (!sales.length) {
+        return res.status(404).json({ mensaje: "Venta no encontrada." });
+      }
+
+      const [items] = await database.query(
+        `SELECT r.id_reembolso, r.fecha_reembolso, r.monto,
+                r.metodo_pago, r.motivo, u.nombre_completo AS usuario,
+                GROUP_CONCAT(
+                  CONCAT(
+                    p.nombre, ' - Color: ', p.color, ' - Talla: ', p.talla,
+                    ' x', dr.cantidad_devuelta
+                  )
+                  ORDER BY p.nombre, p.color, p.talla SEPARATOR ', '
+                ) AS productos_devuelto
+         FROM reembolsos r
+         INNER JOIN usuarios u ON u.id_usuario = r.id_usuario
+         LEFT JOIN detalle_reembolsos dr
+           ON dr.id_reembolso = r.id_reembolso
+         LEFT JOIN detalle_ventas dv
+           ON dv.id_detalle_venta = dr.id_detalle_venta
+         LEFT JOIN productos p ON p.id_producto = dv.id_producto
+         WHERE r.id_venta = ?
+         GROUP BY r.id_reembolso, r.fecha_reembolso, r.monto,
+                  r.metodo_pago, r.motivo, u.nombre_completo
+         ORDER BY r.fecha_reembolso DESC, r.id_reembolso DESC`,
+        [saleId]
+      );
+      return res.json({ items });
+    } catch (error) {
+      console.error("Error consultando historial de reembolsos:", error.message);
+      return res.status(500).json({
+        mensaje: "No se pudo consultar el historial de reembolsos."
+      });
+    }
+  }
+);
+
+router.get(
+  "/:id/reembolsos/disponibles",
+  requireRole("administrador", "supervisor"),
+  async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isSafeInteger(saleId) || saleId <= 0) {
+      return res.status(400).json({ mensaje: "El número de venta no es válido." });
+    }
+
+    try {
+      const database = db.promise();
+      const [sales] = await database.query(
+        "SELECT id_venta, total, estado FROM ventas WHERE id_venta = ?",
+        [saleId]
+      );
+      if (!sales.length) {
+        return res.status(404).json({ mensaje: "Venta no encontrada." });
+      }
+      if (sales[0].estado !== "completada") {
+        return res.status(409).json({
+          mensaje: "Solo se pueden registrar reembolsos para ventas completadas."
+        });
+      }
+
+      const [[refundSummary]] = await database.query(
+        `SELECT COALESCE(SUM(monto), 0) AS monto_reembolsado
+         FROM reembolsos
+         WHERE id_venta = ?`,
+        [saleId]
+      );
+      const totalCents = moneyToCents(sales[0].total);
+      const refundedCents = moneyToCents(refundSummary.monto_reembolsado);
+      const remainingCents = Math.max(
+        0,
+        getRemainingRefundCents(
+          sales[0].total,
+          refundSummary.monto_reembolsado
+        )
+      );
+      const [items] = await database.query(
+        `SELECT dv.id_detalle_venta, dv.id_producto, p.nombre, p.color, p.talla,
+                dv.cantidad AS cantidad_vendida,
+                COALESCE(SUM(dr.cantidad_devuelta), 0) AS cantidad_devuelta
+         FROM detalle_ventas dv
+         INNER JOIN productos p ON p.id_producto = dv.id_producto
+         LEFT JOIN detalle_reembolsos dr
+           ON dr.id_detalle_venta = dv.id_detalle_venta
+         WHERE dv.id_venta = ?
+         GROUP BY dv.id_detalle_venta, dv.id_producto, p.nombre, p.color,
+                  p.talla, dv.cantidad
+         ORDER BY dv.id_detalle_venta`,
+        [saleId]
+      );
+
+      return res.json({
+        venta: {
+          id_venta: saleId,
+          monto_total: (totalCents / 100).toFixed(2),
+          monto_reembolsado: (refundedCents / 100).toFixed(2),
+          monto_disponible: (remainingCents / 100).toFixed(2)
+        },
+        items: items.map(item => ({
+          ...item,
+          cantidad_vendida: Number(item.cantidad_vendida),
+          cantidad_devuelta: Number(item.cantidad_devuelta),
+          cantidad_disponible:
+            Number(item.cantidad_vendida) - Number(item.cantidad_devuelta)
+        }))
+      });
+    } catch (error) {
+      console.error("Error consultando disponibilidad de reembolso:", error.message);
+      return res.status(500).json({
+        mensaje: "No se pudo consultar la disponibilidad del reembolso."
+      });
+    }
+  }
+);
+
+router.post(
+  "/:id/reembolsos",
+  requireRole("administrador", "supervisor"),
+  async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isSafeInteger(saleId) || saleId <= 0) {
+      return res.status(400).json({ mensaje: "El número de venta no es válido." });
+    }
+
+    let refund;
+    try {
+      refund = parseRefundRequest(req.body);
+    } catch (error) {
+      return res.status(400).json({ mensaje: error.message });
+    }
+
+    let connection;
+    try {
+      connection = await db.promise().getConnection();
+      await connection.beginTransaction();
+
+      const [sales] = await connection.execute(
+        "SELECT estado, total FROM ventas WHERE id_venta = ? FOR UPDATE",
+        [saleId]
+      );
+      if (!sales.length) {
+        const error = new Error("Venta no encontrada.");
+        error.status = 404;
+        throw error;
+      }
+      if (sales[0].estado !== "completada") {
+        const error = new Error(
+          "Solo se pueden registrar reembolsos para ventas completadas."
+        );
+        error.status = 409;
+        throw error;
+      }
+
+      const [[refundSummary]] = await connection.execute(
+        `SELECT COALESCE(SUM(monto), 0) AS monto_reembolsado
+         FROM reembolsos
+         WHERE id_venta = ?`,
+        [saleId]
+      );
+      validateRefundBalance(
+        refund.amountCents,
+        sales[0].total,
+        refundSummary.monto_reembolsado
+      );
+
+      const [saleItems] = await connection.execute(
+        `SELECT id_detalle_venta, id_producto,
+                cantidad AS cantidad_vendida
+         FROM detalle_ventas
+         WHERE id_venta = ?
+         ORDER BY id_detalle_venta
+         FOR UPDATE`,
+        [saleId]
+      );
+      const [returnedRows] = await connection.execute(
+        `SELECT dr.id_detalle_venta,
+                SUM(dr.cantidad_devuelta) AS cantidad_devuelta
+         FROM detalle_reembolsos dr
+         INNER JOIN reembolsos r ON r.id_reembolso = dr.id_reembolso
+         WHERE r.id_venta = ?
+         GROUP BY dr.id_detalle_venta`,
+        [saleId]
+      );
+      const returnedByDetail = new Map(returnedRows.map(item => [
+        Number(item.id_detalle_venta),
+        Number(item.cantidad_devuelta)
+      ]));
+      const saleItemsWithReturns = saleItems.map(item => ({
+        ...item,
+        cantidad_vendida: Number(item.cantidad_vendida),
+        cantidad_devuelta: returnedByDetail.get(
+          Number(item.id_detalle_venta)
+        ) || 0
+      }));
+      const returnedItems = planReturnedItems(
+        refund.items,
+        saleItemsWithReturns
+      );
+      const inventoryItems = aggregateInventoryItems(returnedItems);
+      let inventoryReversal = [];
+
+      if (inventoryItems.length > 0) {
+        const productIds = inventoryItems.map(item => item.id_producto);
+        const placeholders = productIds.map(() => "?").join(", ");
+        const [stockRows] = await connection.execute(
+          `SELECT id_producto, cantidad
+           FROM inventario
+           WHERE id_producto IN (${placeholders})
+           ORDER BY id_producto
+           FOR UPDATE`,
+          productIds
+        );
+        inventoryReversal = planInventoryReversal(
+          inventoryItems,
+          stockRows,
+          "entrada"
+        );
+      }
+
+      const amount = `${Math.floor(refund.amountCents / 100)}.` +
+        String(refund.amountCents % 100).padStart(2, "0");
+      const [refundResult] = await connection.execute(
+        `INSERT INTO reembolsos
+          (id_venta, id_usuario, monto, metodo_pago, motivo)
+         VALUES (?, ?, ?, ?, ?)`,
+        [saleId, req.user.id, amount, refund.method, refund.reason]
+      );
+
+      for (const item of returnedItems) {
+        await connection.execute(
+          `INSERT INTO detalle_reembolsos
+            (id_reembolso, id_detalle_venta, cantidad_devuelta)
+           VALUES (?, ?, ?)`,
+          [refundResult.insertId, item.id_detalle_venta, item.cantidad]
+        );
+      }
+      for (const item of inventoryReversal) {
+        await connection.execute(
+          "UPDATE inventario SET cantidad = ? WHERE id_producto = ?",
+          [item.cantidadNueva, item.id_producto]
+        );
+        await connection.execute(
+          `INSERT INTO movimientos_inventario
+            (id_producto, id_usuario, tipo, cantidad, motivo)
+           VALUES (?, ?, 'entrada', ?, ?)`,
+          [
+            item.id_producto,
+            req.user.id,
+            item.cantidad,
+            `Devolución de venta #${saleId}`
+          ]
+        );
+      }
+
+      await registrarAuditoria(connection, {
+        idUsuario: req.user.id,
+        accion: "reembolso_registrado",
+        entidad: "reembolso",
+        entidadId: refundResult.insertId,
+        motivo: refund.reason,
+        detalles: {
+          idVenta: saleId,
+          monto: amount,
+          metodoPago: refund.method,
+          productosDevueltos: returnedItems
+        }
+      });
+      await connection.commit();
+      return res.status(201).json({
+        mensaje: "Reembolso registrado. El pago debe haberse realizado por fuera del sistema.",
+        monto: amount,
+        id_reembolso: refundResult.insertId,
+        productos_devueltos: returnedItems.length
+      });
+    } catch (error) {
+      if (connection) {
+        try {
+          await connection.rollback();
+        } catch (rollbackError) {
+          console.error("Error revirtiendo reembolso:", rollbackError.message);
+        }
+      }
+      if (error.status) {
+        return res.status(error.status).json({ mensaje: error.message });
+      }
+      console.error("Error registrando reembolso:", error.message);
+      return res.status(500).json({
+        mensaje: "No se pudo registrar el reembolso."
+      });
+    } finally {
+      if (connection) connection.release();
+    }
+  }
+);
 
 router.get("/:id/comprobante.pdf", async (req, res) => {
   const saleId = Number(req.params.id);
@@ -325,6 +650,17 @@ router.patch("/:id/anular", requireRole("administrador", "supervisor"), async (r
     }
     if (sales[0].estado !== "completada") {
       const error = new Error("La venta ya fue anulada o no se puede anular.");
+      error.status = 409;
+      throw error;
+    }
+    const [refunds] = await connection.execute(
+      "SELECT id_reembolso FROM reembolsos WHERE id_venta = ? LIMIT 1",
+      [saleId]
+    );
+    if (refunds.length > 0) {
+      const error = new Error(
+        "No se puede anular una venta que ya tiene reembolsos registrados."
+      );
       error.status = 409;
       throw error;
     }

@@ -17,7 +17,9 @@ Reunir en un solo lugar la información básica de una tienda y ayudar a revisar
 - Consultar las existencias y recibir avisos cuando hay productos con poco stock.
 - Revisar el historial de operaciones y los cambios realizados por los usuarios.
 - Manejar usuarios con permisos de administrador, supervisor o vendedor.
+- Permitir que solo el administrador elimine definitivamente productos, categorías, clientes, proveedores y usuarios sin historial operativo relacionado.
 - Anular compras o ventas dejando el motivo. Al anular una venta, las unidades regresan al inventario.
+- Registrar reembolsos totales o parciales ya realizados por fuera del sistema, con motivo y método de pago; también registrar las unidades devueltas y actualizar el inventario.
 - Consultar y descargar reportes en PDF.
 - Descargar comprobantes internos de venta y usar el modo oscuro.
 
@@ -37,7 +39,6 @@ Se necesita Node.js 18 o más reciente y MySQL Server 8.0.
 
 En una instalación nueva, ejecuta [`database/schema.sql`](database/schema.sql) en MySQL Workbench. Esto crea la base `jeans_kadonia` y las tablas necesarias.
 
-> Si la base ya tiene información, no ejecutes el esquema encima sin revisar primero los cambios y guardar una copia.
 
 ### Configurar la conexión
 
@@ -85,11 +86,13 @@ Desde la carpeta `backend`, ejecuta:
 npm test
 ```
 
-Las pruebas revisan varias partes del sistema, como inventario, permisos, registro de cambios y generación de PDF.
+Las pruebas revisan varias partes del sistema, como inventario, permisos, registro de cambios, límites de reembolsos y generación de PDF.
 
 ## Alcance del proyecto
 
-Este es un proyecto académico que todavía puede recibir mejoras. Los comprobantes PDF son internos; no son facturas electrónicas. Además, anular una operación no procesa devoluciones de dinero.
+Este es un proyecto académico que todavía puede recibir mejoras. Los comprobantes PDF son internos; no son facturas electrónicas. Anular una venta devuelve las unidades al inventario, pero no registra un reembolso. El módulo de reembolsos solo registra pagos devueltos por fuera de la aplicación; no transfiere dinero ni se conecta con bancos o pasarelas de pago.
+
+La eliminación definitiva está reservada al administrador y requiere un motivo y confirmación. Se bloquea cuando el registro tiene relaciones operativas; además, un producto debe tener inventario en cero y no contar con movimientos ni detalles de compras o ventas. No se eliminan ventas, compras ni reembolsos. Los eventos de auditoría se conservan; si se elimina un usuario, la base de datos puede dejar sin vínculo el usuario asociado a sus eventos anteriores.
 
 ## Mejoras futuras
 

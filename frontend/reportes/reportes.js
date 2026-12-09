@@ -138,7 +138,10 @@ function renderReport(report) {
     const summary = report.resumen;
     const list = document.createElement("ul");
     [
-      `Ventas: ${summary.ventas.cantidad} (${formatReportMoney(summary.ventas.total)})`,
+      `Ventas: ${summary.ventas.cantidad}`,
+      `Ventas brutas: ${formatReportMoney(summary.ventas.total)}`,
+      `Reembolsos: ${formatReportMoney(summary.ventas.reembolsos)}`,
+      `Ventas netas: ${formatReportMoney(summary.ventas.neto)}`,
       `Compras: ${summary.compras.cantidad} (${formatReportMoney(summary.compras.total)})`,
       `Productos activos: ${summary.productos.cantidad}`,
       `Unidades en inventario: ${summary.productos.unidades}`
@@ -153,10 +156,12 @@ function renderReport(report) {
     lowStockHeading.textContent = "Productos con stock bajo";
     container.appendChild(lowStockHeading);
     agregarTabla(container,
-      ["Producto", "Referencia", "Unidades", "Mínimo"],
+      ["Producto", "Referencia", "Color", "Talla", "Unidades", "Mínimo"],
       report.productosStockBajo.map(product => [
         product.nombre,
         product.referencia,
+        product.color,
+        product.talla,
         product.cantidad,
         product.stock_minimo
       ])
@@ -195,10 +200,12 @@ function renderReport(report) {
     );
   } else {
     agregarTabla(container,
-      ["Producto", "Referencia", "Categoría", "Unidades", "Mínimo", "Estado"],
+      ["Producto", "Referencia", "Color", "Talla", "Categoría", "Unidades", "Mínimo", "Estado"],
       report.registros.map(product => [
         product.nombre,
         product.referencia,
+        product.color,
+        product.talla,
         product.categoria,
         product.cantidad,
         product.stock_minimo,
@@ -212,7 +219,7 @@ function renderReport(report) {
 
 function renderSalesTable(container, sales) {
   agregarTabla(container,
-    ["Venta", "Fecha", "Vendedor", "Cliente", "Productos", "Pago", "Total"],
+    ["Venta", "Fecha", "Vendedor", "Cliente", "Productos", "Pago", "Bruto", "Reembolsado", "Neto"],
     sales.map(sale => [
       sale.id_venta,
       new Date(sale.fecha_venta).toLocaleString("es-CO"),
@@ -220,7 +227,9 @@ function renderSalesTable(container, sales) {
       sale.cliente,
       sale.productos,
       sale.modo_pago,
-      formatReportMoney(sale.total)
+      formatReportMoney(sale.total),
+      formatReportMoney(sale.monto_reembolsado),
+      formatReportMoney(sale.total_neto)
     ])
   );
 }

@@ -44,9 +44,13 @@ function mostrarAlertaStock(productos, cantidadTotal = productos.length) {
   const list = document.createElement("ul");
   stockLowProducts.slice(0, 5).forEach(producto => {
     const item = document.createElement("li");
+    const description = [
+      producto.nombre || producto.referencia,
+      producto.color ? `Color: ${producto.color}` : "",
+      producto.talla ? `Talla: ${producto.talla}` : ""
+    ].filter(Boolean).join(" - ");
     item.textContent =
-      `${producto.nombre || producto.referencia}: ${producto.cantidad} unidades ` +
-      `(mínimo ${producto.stock_minimo})`;
+      `${description}: ${producto.cantidad} unidades (mínimo ${producto.stock_minimo})`;
     list.appendChild(item);
   });
 

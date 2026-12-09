@@ -5,6 +5,10 @@ const authenticate = require("../middleware/auth.middleware");
 const requireRole = require("../middleware/role.middleware");
 const registrarAuditoria = require("../utils/auditoria");
 const preciosProductoValidos = require("../utils/precios-producto");
+const {
+  assertNoReferences,
+  parsePermanentDeleteRequest
+} = require("../utils/permanent-delete");
 
 router.use(authenticate);
 
@@ -377,6 +381,90 @@ router.patch("/:id/estado", requireRole("administrador", "supervisor"), async (r
     console.error("Error cambiando estado del producto:", error.message);
     return res.status(500).json({
       mensaje: "No se pudo actualizar el estado del producto."
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.delete("/:id", requireRole("administrador"), async (req, res) => {
+  let connection;
+  try {
+    const { id: productId, reason } = parsePermanentDeleteRequest(
+      req.params.id,
+      req.body.motivo
+    );
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const [products] = await connection.execute(
+      `SELECT p.nombre, COALESCE(i.cantidad, 0) AS cantidad
+       FROM productos p
+       LEFT JOIN inventario i ON i.id_producto = p.id_producto
+       WHERE p.id_producto = ?
+       FOR UPDATE`,
+      [productId]
+    );
+    if (!products.length) {
+      const error = new Error("Producto no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+    if (Number(products[0].cantidad) > 0) {
+      const error = new Error(
+        "No se puede eliminar el producto mientras tenga unidades en inventario."
+      );
+      error.status = 409;
+      throw error;
+    }
+
+    const [[references]] = await connection.execute(
+      `SELECT
+         (SELECT COUNT(*) FROM movimientos_inventario WHERE id_producto = ?) AS movimientos,
+         (SELECT COUNT(*) FROM detalle_ventas WHERE id_producto = ?) AS ventas,
+         (SELECT COUNT(*) FROM detalle_compras WHERE id_producto = ?) AS compras`,
+      [productId, productId, productId]
+    );
+    assertNoReferences({
+      "movimientos de inventario": references.movimientos,
+      "detalles de ventas": references.ventas,
+      "detalles de compras": references.compras
+    });
+
+    await registrarAuditoria(connection, {
+      idUsuario: req.user.id,
+      accion: "producto_eliminado_definitivamente",
+      entidad: "producto",
+      entidadId: productId,
+      motivo: reason,
+      detalles: { nombre: products[0].nombre }
+    });
+    await connection.execute(
+      "DELETE FROM inventario WHERE id_producto = ?",
+      [productId]
+    );
+    await connection.execute(
+      "DELETE FROM productos WHERE id_producto = ?",
+      [productId]
+    );
+    await connection.commit();
+    return res.json({ mensaje: "Producto eliminado definitivamente." });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo eliminación del producto:", rollbackError.message);
+      }
+    }
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451) {
+      return res.status(409).json({
+        mensaje: "No se puede eliminar el producto porque tiene registros relacionados."
+      });
+    }
+    console.error("Error eliminando producto definitivamente:", error.message);
+    return res.status(500).json({
+      mensaje: "No se pudo eliminar definitivamente el producto."
     });
   } finally {
     if (connection) connection.release();

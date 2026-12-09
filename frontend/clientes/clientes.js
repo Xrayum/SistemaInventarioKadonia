@@ -30,6 +30,15 @@ async function cargarClientes() {
         button.textContent = client.estado ? "Desactivar" : "Reactivar";
         button.addEventListener("click", () => cambiarEstadoCliente(client));
         action.appendChild(button);
+        if (window.esAdministrador?.()) {
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.textContent = "Eliminar definitivamente";
+          deleteButton.addEventListener("click", () =>
+            eliminarClienteDefinitivamente(client)
+          );
+          action.appendChild(deleteButton);
+        }
       } else {
         action.textContent = "—";
       }
@@ -83,6 +92,20 @@ async function cambiarEstadoCliente(client) {
       method: "PATCH",
       body: JSON.stringify({ estado: nuevoEstado, motivo: motivo.trim() })
     });
+    alert(result.mensaje);
+    await cargarClientes();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function eliminarClienteDefinitivamente(client) {
+  try {
+    const result = await window.confirmarEliminacionDefinitiva(
+      `/clientes/${client.id_cliente}`,
+      `al cliente «${client.nombre}»`
+    );
+    if (!result) return;
     alert(result.mensaje);
     await cargarClientes();
   } catch (error) {

@@ -58,7 +58,7 @@
 <div class="product-search">
   <label class="form-field" for="buscarProducto">
     <span>Buscar producto</span>
-    <input id="buscarProducto" placeholder="Código, referencia o nombre" onkeyup="buscarProducto()">
+    <input id="buscarProducto" placeholder="Código, referencia, nombre, color o talla" onkeyup="buscarProducto()">
   </label>
   <button type="button" onclick="buscarProducto()">Buscar</button>
 </div>
@@ -107,13 +107,14 @@
         <th>Precio de venta</th>
         <th>Cantidad</th>
         <th>Talla</th>
+        <th>Color</th>
         <th>Estado</th>
         <th>Acción</th>
       </tr>
     </thead>
     <tbody id="tablaProductos">
       <tr>
-        <td colspan="8">Cargando productos...</td>
+        <td colspan="9">Cargando productos...</td>
       </tr>
     </tbody>
   </table>
